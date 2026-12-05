@@ -30,7 +30,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-h1, p, dl, dd, ul { margin: 0; padding: 0; }
+h1, h2, h3, h4, p, dl, dd, ul { margin: 0; padding: 0; }
 
 body {
   margin: 0;
@@ -58,7 +58,7 @@ h1 { font: 700 24px/1.2 var(--serif); }
 .buttons button { flex: 1; }
 .field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 
-input, select, button {
+input, select, button, textarea {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -71,7 +71,11 @@ input, select, button {
   border-radius: 6px;
 }
 button { font-size: 15px; cursor: pointer; white-space: nowrap; }
-button:hover { border-color: var(--ink); }
+button:hover:not(:disabled) { border-color: var(--ink); }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+textarea { padding: 10px; line-height: 1.5; resize: vertical; }
+button.primary { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+@media (prefers-color-scheme: dark) { button.primary { color: var(--bg); } }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .error { padding: 10px 12px; color: var(--accent); border: 1px solid currentColor; border-radius: 6px; }
@@ -198,6 +202,53 @@ button:hover { border-color: var(--ink); }
 .legend ul { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; }
 .legend b { margin-right: 4px; }
 
+
+/* AI 分析 */
+.ask { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ask h2, .report h2 { font: 700 20px/1.3 var(--serif); }
+.ask-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hint { font-size: 13px; color: var(--muted); }
+.login { display: grid; gap: 8px; justify-items: start; min-height: 44px; }
+.signed-in { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; overflow-wrap: anywhere; }
+button.link { width: auto; min-height: 0; padding: 0; color: var(--accent); background: none; border: 0; text-decoration: underline; }
+
+.report { display: grid; gap: 20px; padding: 16px 0; border-top: 2px solid var(--accent); }
+.report-kicker { font-size: 13px; color: var(--accent); }
+.report-head { display: grid; gap: 4px; }
+.report-section { display: grid; gap: 10px; line-height: 1.75; }
+.report-section h3 { font: 700 18px/1.4 var(--serif); }
+.report-section h4 { font-size: 15px; }
+.report-section ul, .report-section ol { margin: 0; padding-left: 1.4em; }
+.report-section li + li { margin-top: 4px; }
+.remedy { padding: 14px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border: 2px solid var(--accent); border-radius: 8px; }
+.cell.harmed { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.table-wrap { overflow-x: auto; }
+.report table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+.report th, .report td { padding: 6px; text-align: left; vertical-align: top; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.report th { background: var(--bg); white-space: nowrap; }
+.report-actions { margin-top: 4px; }
+
+@page {
+  size: letter portrait;
+  margin: 0.6in 0.6in 0.7in;
+  @bottom-right { content: counter(page) " / " counter(pages); font-size: 9pt; color: #5c6763; }
+}
+@page { @bottom-left { font-size: 9pt; color: #5c6763; } }
+
+@media print {
+  :root {
+    --bg: #eef0ec; --surface: #fff; --ink: #1d2422; --muted: #5c6763; --line: #b9c1bc; --accent: #a5301f;
+    --wood: #24743f; --fire: #c0301c; --earth: #85591f; --metal: #96700a; --water: #1f5c9c;
+  }
+  body { background: #fff; font-size: 11.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  main { max-width: none; padding: 0; }
+  main > :not(.report), .report-actions, nextjs-portal { display: none !important; }
+  .report { border: 0; padding: 0; }
+  .report table { font-size: 10pt; }
+  .plate, tr, .remedy li { break-inside: avoid; }
+  h2, h3, h4 { break-after: avoid; }
+  .table-wrap { overflow: visible; }
+}
 
 details { border-top: 1px solid var(--line); padding-top: 8px; }
 summary { padding: 8px 0; cursor: pointer; }

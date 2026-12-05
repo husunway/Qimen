@@ -5,9 +5,10 @@ function Stems({ stems }: { stems: string[] }) {
   return stems.map((s) => <span key={s} className={ELEMENTS[s]}>{s}</span>);
 }
 
-function Cell({ p }: { p: Palace }) {
+function Cell({ p, mark }: { p: Palace; mark: boolean }) {
+  const harmed = mark && (p.kong || p.men_po || p.ji_xing.length > 0 || p.ru_mu.length > 0);
   return (
-    <div className="cell" role="group" aria-label={`${p.name}${p.palace}宫`}>
+    <div className={harmed ? "cell harmed" : "cell"} role="group" aria-label={`${p.name}${p.palace}宫`}>
       <span className="god">{p.god}</span>
       <span className="hidden-stem" title="隐干"><Stems stems={p.hidden} /></span>
 
@@ -39,14 +40,15 @@ function Cell({ p }: { p: Palace }) {
   );
 }
 
-export function PlateGrid({ plate }: { plate: Plate }) {
+/** markHarms：给有空亡、天盘干击刑入墓、门迫的宫加底色 */
+export function PlateGrid({ plate, markHarms = false }: { plate: Plate; markHarms?: boolean }) {
   const byPalace = new Map(plate.palaces.map((p) => [p.palace, p]));
   return (
     <section className="plate" aria-label="九宫盘">
       {LAYOUT.map((n) => {
         const p = byPalace.get(n);
         return p ? (
-          <Cell key={n} p={p} />
+          <Cell key={n} p={p} mark={markHarms} />
         ) : (
           <div key={n} className="cell center" role="group" aria-label="中5宫">
             <span className="stem"><Stems stems={[plate.center]} /></span>

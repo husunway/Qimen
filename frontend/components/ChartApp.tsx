@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { fetchChart, type Chart, type Settings } from "@/lib/yinpan";
+import { AnalysisPanel } from "./AnalysisPanel";
 import { GuaGrid } from "./GuaGrid";
 import { HomeGrid } from "./HomeGrid";
 import { PlaceFields } from "./PlaceFields";
@@ -116,6 +117,8 @@ export function ChartApp() {
           )}
         </>
       )}
+
+      {!longitudeMissing && <AnalysisPanel chart={error ? null : chart} time={time} settings={settings} />}
 
       <details>
         <summary>排盘方法</summary>

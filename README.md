@@ -30,6 +30,25 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 - Framework Preset：Services
 - 不需要设置 `BACKEND_URL`
 
+## AI 分析
+
+阴盘下输入所问之事，由 Claude（`claude-opus-5-5`）按 `backend/qimen/skills/yinpan/` 里的 skill 文件分析，流式输出第二至第七章；第一章盘面和四害底色由程序生成。四害清单、旺衰、日历等事实由 `qimen/facts.py` 算好交给 AI，AI 只做判断，不自己排盘。报告可以下载成单个 HTML，或用浏览器打印存为 PDF（Letter 纵向，页脚有页码、问题和时间）。
+
+后端环境变量：
+
+| 变量 | 说明 |
+| --- | --- |
+| `ANTHROPIC_FOUNDRY_API_KEY` | 用 Microsoft Foundry 时填 Foundry 的密钥。设了它就走 Foundry |
+| `ANTHROPIC_FOUNDRY_BASE_URL` | Foundry 地址，形如 `https://<资源名>.services.ai.azure.com/anthropic/`；直接粘贴带 `/v1/messages` 的完整地址也可以 |
+| `CLAUDE_MODEL` | 模型名，Foundry 上是部署名；不填默认 `claude-opus-5-5` |
+| `ANTHROPIC_API_KEY` | 不用 Foundry 时，直接用 Claude API 的密钥。两种都没设，接口返回 503 |
+| `GOOGLE_CLIENT_ID` | Google 登录的 OAuth Client ID。AI 分析只对登录的授权账号开放；部署在 Vercel 上时不设就拒绝服务，本机开发不设则不要求登录 |
+| `ALLOWED_EMAILS` | 允许使用 AI 分析的 Google 账号，逗号分隔；不填默认 `husunwayinc@gmail.com` |
+
+创建 Client ID：Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID，类型选 Web application，Authorized JavaScript origins 填 `https://qimen-ruby.vercel.app`、`http://localhost:3000` 和 `http://localhost`，不需要 redirect URI 和 client secret。
+
+改分析规则只需改 skill 文件：`SKILL.md` 是规则和输出格式，`references/` 是用神类象和十干克应表。
+
 ## 排盘规则
 
 | 项目 | 规则 |

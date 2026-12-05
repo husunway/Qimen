@@ -1,12 +1,5 @@
+import { ELEMENTS, LAYOUT } from "@/lib/palaces";
 import type { Palace, Plate } from "@/lib/yinpan";
-
-// 上南下北，左东右西
-const LAYOUT = [4, 9, 2, 3, 5, 7, 8, 1, 6];
-
-const ELEMENTS: Record<string, string> = {
-  甲: "wood", 乙: "wood", 丙: "fire", 丁: "fire", 戊: "earth",
-  己: "earth", 庚: "metal", 辛: "metal", 壬: "water", 癸: "water",
-};
 
 function Stems({ stems }: { stems: string[] }) {
   return stems.map((s) => <span key={s} className={ELEMENTS[s]}>{s}</span>);

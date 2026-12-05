@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { fetchChart, type Chart, type Settings } from "@/lib/yinpan";
+import { HomeGrid } from "./HomeGrid";
 import { PlaceFields } from "./PlaceFields";
 import { PlateGrid } from "./PlateGrid";
 import { Summary } from "./Summary";
@@ -19,6 +20,7 @@ export function ChartApp() {
   const [query, setQuery] = useState<Query | null>(null);
   const [chart, setChart] = useState<Chart | null>(null);
   const [error, setError] = useState("");
+  const [showHome, setShowHome] = useState(false);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -86,17 +88,26 @@ export function ChartApp() {
       {chart && !message && (
         <>
           <Summary chart={chart} />
-          <PlateGrid plate={chart.plate} />
-          <div className="legend">
-            <p>每宫左列为八神、天盘干、地盘干，右列为隐干、九星、八门。</p>
-            <ul>
-              <li><b className="harm">刑</b>击刑</li>
-              <li><b className="harm">墓</b>入墓</li>
-              <li><b className="tag">迫</b>门迫</li>
-              <li><b className="tag">空</b>时空亡</li>
-              <li><b className="tag horse">马</b>马星</li>
-            </ul>
-          </div>
+          <button type="button" className="toggle" onClick={() => setShowHome(!showHome)}>
+            {showHome ? "返回排盘" : "查看原始宫位"}
+          </button>
+          {showHome ? (
+            <HomeGrid />
+          ) : (
+            <>
+              <PlateGrid plate={chart.plate} />
+              <div className="legend">
+                <p>每宫左列为八神、天盘干、地盘干，右列为隐干、九星、八门。</p>
+                <ul>
+                  <li><b className="harm">刑</b>击刑</li>
+                  <li><b className="harm">墓</b>入墓</li>
+                  <li><b className="tag">迫</b>门迫</li>
+                  <li><b className="tag">空</b>时空亡</li>
+                  <li><b className="tag horse">马</b>马星</li>
+                </ul>
+              </div>
+            </>
+          )}
         </>
       )}
 

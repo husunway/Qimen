@@ -118,7 +118,12 @@ export function ChartApp() {
         </>
       )}
 
-      {!longitudeMissing && <AnalysisPanel chart={error ? null : chart} time={time} settings={settings} />}
+      {!longitudeMissing && <AnalysisPanel
+          chart={error ? null : chart}
+          time={time}
+          settings={settings}
+          onLoad={(t, s) => setQuery({ time: t, settings: s })}
+        />}
 
       <details>
         <summary>排盘方法</summary>

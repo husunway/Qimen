@@ -82,8 +82,8 @@ export function reportName(time: string, question: string): string {
   return `奇门阴盘_${time.slice(0, 10).replaceAll("-", "")}_${time.slice(11, 16).replace(":", "")}_${topic}`;
 }
 
-/** 把报告连同页面样式存成单个 HTML 文件 */
-export function downloadHtml(node: HTMLElement, name: string) {
+/** 报告连同页面样式拼成一个独立的 HTML 文档，去掉页面上的按钮和状态提示 */
+export function reportHtml(node: HTMLElement, name: string): string {
   const css = [...document.styleSheets]
     .flatMap((sheet) => {
       try {
@@ -94,7 +94,9 @@ export function downloadHtml(node: HTMLElement, name: string) {
     })
     .join("\n");
   const title = name.replace(/[<&]/g, "");
-  const html = `<!DOCTYPE html>
+  const copy = node.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(".report-actions, [role=status]").forEach((el) => el.remove());
+  return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -102,8 +104,12 @@ export function downloadHtml(node: HTMLElement, name: string) {
 <title>${title}</title>
 <style>${css}</style>
 </head>
-<body><main>${node.outerHTML}</main></body>
+<body><main>${copy.outerHTML}</main></body>
 </html>`;
+}
+
+export function downloadHtml(node: HTMLElement, name: string) {
+  const html = reportHtml(node, name);
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;

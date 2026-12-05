@@ -47,6 +47,8 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 
 创建 Client ID：Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID，类型选 Web application，Authorized JavaScript origins 填 `https://qimen-ruby.vercel.app`、`http://localhost:3000` 和 `http://localhost`，不需要 redirect URI 和 client secret。
 
+存入 Google Drive、载入历史用同一个 Client ID，在浏览器里直接调用 Drive API，权限只要 `drive.file`（只能读写本站建的文件）。需要在同一个 Google Cloud 项目里启用 **Google Drive API**，并在 OAuth consent screen 的 Data access 里加上 `.../auth/drive.file`。每条记录在 Drive 的“奇门阴盘”文件夹里存两个文件：`.json` 供载入历史，`.html` 可在 Drive 里直接打开阅读；同名时加 `_v2`、`_v3`，不覆盖。
+
 改分析规则只需改 skill 文件：`SKILL.md` 是规则和输出格式，`references/` 是用神类象和十干克应表。
 
 ## 排盘规则

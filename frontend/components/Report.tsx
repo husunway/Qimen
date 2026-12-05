@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import type { RefObject } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { downloadHtml, printPdf, reportName } from "@/lib/analysis";
@@ -16,8 +16,16 @@ function sections(markdown: string): string[] {
 // CSS 字符串里不能出现引号、反斜杠和换行
 const cssText = (s: string) => s.replace(/["\\\n\r]/g, " ");
 
-export function Report({ data, elapsed }: { data: ReportData; elapsed: number }) {
-  const node = useRef<HTMLElement>(null);
+type Props = {
+  data: ReportData;
+  elapsed: number;
+  ref: RefObject<HTMLElement | null>;
+  /** 配置了 Google 登录且已登录时才有 */
+  onSaveDrive?: () => void;
+};
+
+export function Report({ data, elapsed, ref: node, onSaveDrive }: Props) {
+  const drive = data.drive;
   const name = reportName(data.time, data.question);
   const { plate } = data.chart;
   const time = data.time.replace("T", " ");
@@ -64,6 +72,23 @@ export function Report({ data, elapsed }: { data: ReportData; elapsed: number })
           <button type="button" onClick={() => printPdf(name)}>
             存为 PDF
           </button>
+          {onSaveDrive && drive?.status !== "saved" && (
+            <button type="button" disabled={drive?.status === "saving"} onClick={onSaveDrive}>
+              {drive?.status === "saving" ? "正在存入……" : "存入 Google Drive"}
+            </button>
+          )}
+          {drive?.status === "saved" && (
+            <p className="drive-note">
+              已存入 Google Drive
+              {drive.link && (
+                <>
+                  {" · "}
+                  <a href={drive.link} target="_blank" rel="noopener noreferrer">打开</a>
+                </>
+              )}
+            </p>
+          )}
+          {drive?.status === "error" && <p className="error drive-note" role="alert">{drive.error}</p>}
         </div>
       )}
     </article>

@@ -3,8 +3,20 @@
 export type Session = { token: string; email: string; exp: number };
 
 type CredentialResponse = { credential: string };
+export type TokenResponse = { access_token?: string; expires_in?: number | string; error?: string };
 type Gis = {
   accounts: {
+    oauth2: {
+      initTokenClient(config: {
+        client_id: string;
+        scope: string;
+        hint?: string;
+        prompt?: string;
+        callback: (r: TokenResponse) => void;
+        error_callback?: (e: { type: string }) => void;
+      }): { requestAccessToken(): void };
+      hasGrantedAllScopes(r: TokenResponse, scope: string): boolean;
+    };
     id: {
       initialize(config: {
         client_id: string;

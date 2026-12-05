@@ -11,6 +11,7 @@ from . import auth
 from .analysis import build_prompt, make_backend, stream_analysis
 from . import remedies, storage, yangpan
 from .facts import describe
+from .screen import reject_reason
 from .yinpan import Chart, YearBy, compute, moment
 
 # 整站只对登录的授权账号开放：除 /api/auth/* 外，每个接口都要过 auth.require_user
@@ -127,6 +128,11 @@ async def analysis(
     request: AnalysisRequest,
     user: Annotated[str | None, Depends(auth.require_user)],
 ) -> StreamingResponse:
+    # 不像话的问题直接拒绝，不调用 AI
+    if reason := reject_reason(request.question):
+        log.info("question rejected for %s: %s", user or "local", reason)
+        raise HTTPException(400, reason)
+
     backend = make_backend()
     if backend is None:
         raise HTTPException(

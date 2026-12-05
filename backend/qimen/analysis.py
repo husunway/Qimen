@@ -114,7 +114,12 @@ async def _safe_generate(backend: Backend, prompt: str) -> AsyncIterator[dict]:
         yield _event("error", message="AI 服务的密钥无效，请联系网站管理员。")
     except anthropic.RateLimitError:
         yield _event("error", message="AI 服务繁忙，请稍后再试。")
-    except anthropic.APIConnectionError:
+    except anthropic.APIConnectionError as e:
+        # 记下实际连接的地址和底层原因（DNS、TLS、超时、被防火墙拒绝……），否则无从排查
+        log.exception(
+            "cannot reach AI service at %s: %r (cause %r)",
+            getattr(backend.client, "base_url", "?"), e, e.__cause__,
+        )
         yield _event("error", message="连接 AI 服务失败，请重试。")
     except anthropic.NotFoundError:
         log.exception("model or endpoint not found")
@@ -132,8 +137,13 @@ async def stream_analysis(backend: Backend, prompt: str) -> AsyncIterator[str]:
     queue: asyncio.Queue[dict] = asyncio.Queue()
 
     async def produce():
-        async for event in _safe_generate(backend, prompt):
-            await queue.put(event)
+        try:
+            async for event in _safe_generate(backend, prompt):
+                await queue.put(event)
+        except Exception:
+            # 兜底：生产者意外中断时也要结束事件流，否则前端只会收到心跳、一直等下去
+            log.exception("analysis producer crashed")
+            await queue.put(_event("error", message="分析出错，请重试。"))
 
     task = asyncio.create_task(produce())
     try:

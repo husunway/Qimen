@@ -1,0 +1,158 @@
+:root {
+  --bg: #eef0ec;
+  --surface: #fbfcfa;
+  --ink: #1d2422;
+  --muted: #5c6763;
+  --line: #b9c1bc;
+  --accent: #a5301f;
+  --wood: #24743f;
+  --fire: #c0301c;
+  --earth: #85591f;
+  --metal: #96700a;
+  --water: #1f5c9c;
+  --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "Microsoft YaHei", serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171b1a;
+    --surface: #1f2523;
+    --ink: #e6ebe7;
+    --muted: #9ba7a2;
+    --line: #434d49;
+    --accent: #f08a76;
+    --wood: #6cc98a;
+    --fire: #ff8671;
+    --earth: #d3a468;
+    --metal: #e5c354;
+    --water: #7db5f2;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+h1, p, dl, dd, ul { margin: 0; padding: 0; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+main {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 20px 12px 40px;
+  display: grid;
+  /* minmax(0) 防止时间输入框把窄屏撑宽 */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+h1 { font: 700 24px/1.2 var(--serif); }
+
+/* 输入 */
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.controls .field { flex: 1 1 220px; }
+.buttons { display: flex; flex: 1 1 280px; gap: 8px; }
+.buttons button { flex: 1; }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+
+input, select, button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px; /* 小于 16px 时 iOS 聚焦会自动放大页面 */
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+button { font-size: 15px; cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.error { padding: 10px 12px; color: var(--accent); border: 1px solid currentColor; border-radius: 6px; }
+
+.check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.check input { width: 18px; min-height: 18px; height: 18px; accent-color: var(--accent); }
+.controls .place { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.place button, .place .error { grid-column: 1 / -1; }
+
+/* 起局信息 */
+.summary { display: grid; gap: 12px; }
+.headline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 20px; }
+.ju { font: 700 30px/1.2 var(--serif); color: var(--accent); }
+.pillars { display: flex; gap: 18px; text-align: center; }
+.pillars dt { font-size: 12px; color: var(--muted); }
+.pillars dd { font: 700 20px/1.2 var(--serif); }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px; font-size: 14px; }
+.facts div { display: flex; gap: 8px; }
+.facts dt { flex: none; color: var(--muted); }
+.facts dd { font-variant-numeric: tabular-nums; }
+.facts .wide { grid-column: 1 / -1; }
+
+/* 九宫 */
+.plate {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.cell {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  align-items: center;
+  row-gap: 4px;
+  padding: 8px;
+  background: var(--surface);
+  font-size: clamp(14px, 3.6vw, 17px);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.cell > :nth-child(even) { text-align: right; }
+.god { color: var(--muted); }
+.hidden-stem { font-family: var(--serif); font-size: 0.9em; }
+.stem { font: 700 1.35em/1.2 var(--serif); }
+/* 击刑、入墓竖排在所属天盘干右侧 */
+.harms { display: inline-flex; flex-direction: column; vertical-align: middle; }
+.harms b, .harm { font: 400 11px/12px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--accent); }
+.gate { font-weight: 700; }
+.palace-name { font-size: 12px; color: var(--muted); }
+.marks { min-height: 18px; }
+.center { grid-template-columns: auto; justify-content: center; align-content: center; justify-items: center; }
+
+.wood { color: var(--wood); }
+.fire { color: var(--fire); }
+.earth { color: var(--earth); }
+.metal { color: var(--metal); }
+.water { color: var(--water); }
+
+.tag {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 2px;
+  font: 400 11px/15px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--accent);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.tag.horse { color: var(--water); }
+
+.legend { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.legend ul { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; }
+.legend b { margin-right: 4px; }
+
+@media (max-width: 359px) {
+  .cell { padding: 8px 4px; font-size: 12.5px; }
+}
+
+details { border-top: 1px solid var(--line); padding-top: 8px; }
+summary { padding: 8px 0; cursor: pointer; }
+details .field { margin-bottom: 12px; }
+details p { font-size: 13px; color: var(--muted); }

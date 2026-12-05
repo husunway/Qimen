@@ -22,6 +22,14 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 
 测试：`cd backend; .venv\Scripts\python -m pytest`
 
+## 部署到 Vercel
+
+前后端在同一个 Vercel 项目里部署，由根目录的 `vercel.json` 定义（[Vercel Services](https://vercel.com/docs/services)）：`/api/*` 交给 `backend`，其余交给 `frontend`。项目设置：
+
+- Root Directory：留空（仓库根目录，不是 `frontend`）
+- Framework Preset：Services
+- 不需要设置 `BACKEND_URL`
+
 ## 排盘规则
 
 | 项目 | 规则 |

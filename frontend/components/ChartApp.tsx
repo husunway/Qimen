@@ -5,6 +5,7 @@ import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { useApi } from "@/lib/useApi";
 import { chartUrl, type Chart, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
 import { AnalysisPanel } from "./AnalysisPanel";
+import { Learn } from "./Learn";
 import type { Auth } from "./AuthGate";
 import { PlaceFields } from "./PlaceFields";
 import { PlateGrid } from "./PlateGrid";
@@ -20,6 +21,7 @@ export const TABS = [
   ["remedy", "化解"],
   ["ai", "AI 分析"],
   ["history", "历史"],
+  ["learn", "用神"],
 ] as const;
 export type Tab = (typeof TABS)[number][0];
 
@@ -70,7 +72,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
     setQuery({ time, settings: next });
   }
 
-  const usesChart = tab !== "history";
+  const usesChart = tab !== "history" && tab !== "learn";
   const error = longitudeMissing
     ? "请填写经度，或关闭真太阳时。"
     : tab === "yang"
@@ -120,6 +122,18 @@ export function ChartApp({ auth }: { auth: Auth }) {
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
+
+      {tab === "learn" && (
+        <Learn
+          onOpenExample={() => {
+            // 例题：2025-03-18 17:00 北京，真太阳时。只换当前的盘，不改存下的默认地点
+            const next = { ...settings, city: "北京", longitude: "116.41", tz: "Asia/Shanghai", trueSolar: true };
+            setQuery({ time: "2025-03-18T17:00", settings: next });
+            setTab("yin");
+            scrollTo({ top: 0 });
+          }}
+        />
+      )}
 
       {tab === "yin" && yinChart && !error && (
         <>

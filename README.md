@@ -1,6 +1,6 @@
 # 奇门遁甲
 
-网页顶部菜单：**阴盘**（排盘、原始宫位、宫位卦象）、**阳盘**（拆补法或置闰法）、**化解**（阴盘四害逐条化解）、**AI 分析**（阴盘）、**历史**（Azure Blob Storage）。菜单记在网址里，如 `#yang`。
+网页顶部菜单：**阴盘**（排盘、原始宫位、宫位卦象）、**阳盘**（拆补法或置闰法）、**化解**（阴盘四害逐条化解）、**AI 分析**（阴盘）、**历史**（Azure Blob Storage）、**用神**（用神分析科普和完整例题）。菜单记在网址里，如 `#yang`。
 
 - `backend/`：Python 排盘引擎（阴盘 `qimen/yinpan.py`、阳盘 `qimen/yangpan.py`、化解 `qimen/remedies.py`）和 FastAPI 接口（`qimen/api.py`）
 - `frontend/`：Next.js 网页，`/api/*` 转发到后端，地址由环境变量 `BACKEND_URL` 指定，默认 `http://127.0.0.1:8000`

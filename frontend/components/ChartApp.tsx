@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { fetchChart, type Chart, type Settings } from "@/lib/yinpan";
+import { GuaGrid } from "./GuaGrid";
 import { HomeGrid } from "./HomeGrid";
 import { PlaceFields } from "./PlaceFields";
 import { PlateGrid } from "./PlateGrid";
@@ -20,7 +21,7 @@ export function ChartApp() {
   const [query, setQuery] = useState<Query | null>(null);
   const [chart, setChart] = useState<Chart | null>(null);
   const [error, setError] = useState("");
-  const [showHome, setShowHome] = useState(false);
+  const [view, setView] = useState<"chart" | "home" | "gua">("chart");
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -88,12 +89,17 @@ export function ChartApp() {
       {chart && !message && (
         <>
           <Summary chart={chart} />
-          <button type="button" className="toggle" onClick={() => setShowHome(!showHome)}>
-            {showHome ? "返回排盘" : "查看原始宫位"}
-          </button>
-          {showHome ? (
-            <HomeGrid />
-          ) : (
+          <div className="buttons">
+            <button type="button" className="toggle" onClick={() => setView(view === "home" ? "chart" : "home")}>
+              {view === "home" ? "返回排盘" : "查看原始宫位"}
+            </button>
+            <button type="button" className="toggle" onClick={() => setView(view === "gua" ? "chart" : "gua")}>
+              {view === "gua" ? "返回排盘" : "查看宫位卦象"}
+            </button>
+          </div>
+          {view === "home" && <HomeGrid />}
+          {view === "gua" && <GuaGrid plate={chart.plate} />}
+          {view === "chart" && (
             <>
               <PlateGrid plate={chart.plate} />
               <div className="legend">

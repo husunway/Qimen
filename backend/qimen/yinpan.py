@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from lunar_python import Solar
 
+from .gua import Gua, hexagram
 from .solar_time import SolarTime, true_solar_time
 
 # 节气表用固定的东八区，不能用 Asia/Shanghai（历史上有夏令时）
@@ -64,6 +65,7 @@ class Palace:
     ji_xing: list[str]  # 本宫天盘干中击刑的干
     ru_mu: list[str]  # 本宫天盘干中入墓的干
     men_po: bool
+    gua: Gua  # 星的本宫为上卦，门的本宫为下卦
 
 
 @dataclass(frozen=True)
@@ -194,6 +196,10 @@ def build_plate(dun: Dun, ju: int, hour_index: int) -> Plate:
             ji_xing=[s for s in heaven if JI_XING.get(s) == palace],
             ru_mu=[s for s in heaven if RU_MU.get(s) == palace],
             men_po=palace in MEN_PO[gate],
+            gua=hexagram(
+                upper=PALACE_NAMES[RING[star_from]],
+                lower=PALACE_NAMES[RING[GATES.index(gate)]],
+            ),
         ))
 
     return Plate(

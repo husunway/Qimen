@@ -1,12 +1,12 @@
-import { ELEMENTS, HOME_PALACES, LIFE_STAGES } from "@/lib/palaces";
+import { ELEMENTS, HOME_PALACES } from "@/lib/palaces";
 
-// 数字为宫位；外圈为十二地支和方位，上下两行竖排，空串用来占位对齐
-const ROWS: (number | string[])[][] = [
-  [["", "SE"], ["巳", ""], ["午", "S"], ["未", ""], ["", "SW"]],
-  [["辰"], 4, 9, 2, ["申"]],
-  [["卯", "E"], 3, 5, 7, ["W", "酉"]],
-  [["寅"], 8, 1, 6, ["戌"]],
-  [["NE", ""], ["", "丑"], ["N", "子"], ["", "亥"], ["NW", ""]],
+// 数字为宫位，外圈为十二地支，四角留空
+const CELLS = [
+  "", "巳", "午", "未", "",
+  "辰", 4, 9, 2, "申",
+  "卯", 3, 5, 7, "酉",
+  "寅", 8, 1, 6, "戌",
+  "", "丑", "子", "亥", "",
 ];
 
 function HomeCell({ n }: { n: number }) {
@@ -37,23 +37,14 @@ function HomeCell({ n }: { n: number }) {
 export function HomeGrid() {
   return (
     <>
-      <section className="home-board" aria-label="原始宫位盘">
-        <ol className="life-stages" aria-label="十二长生">
-          {LIFE_STAGES.map((s) => <li key={s}>{s}</li>)}
-        </ol>
-        <div className="home">
-          {ROWS.flatMap((row, r) =>
-            row.map((item) =>
-              typeof item === "number" ? (
-                <HomeCell key={item} n={item} />
-              ) : (
-                <div key={item.join("")} className={r === 0 || r === 4 ? "home-edge stacked" : "home-edge"}>
-                  {item.map((t) => <span key={t}>{t}</span>)}
-                </div>
-              ),
-            ),
-          )}
-        </div>
+      <section className="home" aria-label="原始宫位盘">
+        {CELLS.map((item, i) =>
+          typeof item === "number" ? (
+            <HomeCell key={i} n={item} />
+          ) : (
+            <div key={i} className="home-edge">{item}</div>
+          ),
+        )}
       </section>
       <div className="legend">
         <p>原始宫位，不随时间变化。每宫上方为八神，左为天干，中为卦宫与五行，右为九星、八门。</p>

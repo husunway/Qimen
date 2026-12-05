@@ -15,6 +15,7 @@ export type Palace = {
   ji_xing: string[];
   ru_mu: string[];
   men_po: boolean;
+  gua: { name: string; full_name: string; upper: string; lower: string; lines: string };
 };
 
 export type Plate = {

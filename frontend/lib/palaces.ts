@@ -29,7 +29,3 @@ export const HOME_PALACES: Record<number, HomePalace> = {
   8: { name: "艮", element: "土", gods: ["勾陈"], stems: [], star: "天任", gate: "生" },
   9: { name: "离", element: "火", gods: ["腾蛇", "朱雀"], stems: ["丙", "丁"], star: "天英", gate: "景" },
 };
-
-export const LIFE_STAGES = [
-  "长生", "沐浴", "冠带", "临官", "帝旺", "衰", "病", "死", "墓", "绝", "胎", "养",
-];

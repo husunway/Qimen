@@ -10,6 +10,10 @@ export type Providers = Partial<Record<Provider, string>>;
 
 export const PROVIDER_NAMES: Record<Provider, string> = { google: "Google", apple: "Apple", microsoft: "Microsoft" };
 
+/** 接口回 401 时广播，AuthGate 收到后回到登录页 */
+export const SIGNED_OUT = "qimen:signed-out";
+export const signedOut = () => window.dispatchEvent(new Event(SIGNED_OUT));
+
 /** 用户自己关掉了登录窗口：不算错误，不提示 */
 export class Cancelled extends Error {}
 

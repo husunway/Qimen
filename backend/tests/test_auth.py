@@ -151,3 +151,15 @@ def test_no_provider_means_open_locally_closed_on_vercel(monkeypatch):
     monkeypatch.setenv("VERCEL", "1")
     with pytest.raises(auth.HTTPException):
         auth.login_required()
+
+
+@pytest.mark.parametrize("path", ["/api/yinpan", "/api/yinpan/remedies", "/api/yangpan"])
+def test_whole_site_requires_login(client, path):
+    url = f"{path}?time=2025-02-08T09:09&longitude=116.4"
+    assert client.get(url).status_code == 401
+    client.cookies.set(auth.COOKIE, session_cookie(auth.User(OWNER, "google")), domain="testserver.local", path="/api")
+    assert client.get(url).status_code == 200
+    # 配置/登录接口本身不用登录
+    client.cookies.clear()
+    assert client.get("/api/auth/config").status_code == 200
+    assert client.get("/api/auth/me").status_code == 200

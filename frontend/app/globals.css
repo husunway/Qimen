@@ -50,6 +50,9 @@ main {
 }
 
 h1 { font: 700 24px/1.2 var(--serif); }
+.site-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.site-head .signed-in { font-size: 13px; color: var(--muted); }
+.gate { padding: 24px 0; }
 
 /* 输入 */
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }

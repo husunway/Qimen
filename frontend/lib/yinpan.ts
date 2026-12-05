@@ -1,3 +1,4 @@
+import { signedOut } from "./auth";
 // 与 backend/qimen 中 yinpan.py、yangpan.py、remedies.py 的数据类一一对应
 
 export type Palace = {
@@ -97,6 +98,10 @@ export function chartUrl(path: string, time: string, settings: Settings): string
 
 export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
+  if (res.status === 401) {
+    signedOut();
+    throw new Error("登录已过期，请重新登录。");
+  }
   if (res.status === 422) throw new Error("时间或地点无效，请检查时间（1900 至 2100 年）、经度和时区。");
   if (!res.ok) throw new Error("排盘服务没有响应，请确认后端已启动后重试。");
   return res.json();

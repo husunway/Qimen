@@ -105,7 +105,7 @@ export function Login({ providers, user, onChange }: Props) {
   const { apple, microsoft } = ready;
   return (
     <div className="login">
-      <p className="hint">仅限授权账号使用，请先登录。</p>
+      <p className="hint">本站仅限授权账号使用，请先登录。</p>
       <div className="login-buttons">
         {providers.google && <div ref={google} className="google-button" />}
         {providers.apple && (

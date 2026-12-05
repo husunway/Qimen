@@ -170,7 +170,7 @@ def login_required() -> bool:
     if client_ids():
         return True
     if os.environ.get("VERCEL"):
-        raise HTTPException(503, "AI 分析尚未启用：网站没有配置任何登录方式")
+        raise HTTPException(503, "网站暂停服务：没有配置任何登录方式")
     return False
 
 

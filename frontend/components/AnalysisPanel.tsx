@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnalysisError, reportHtml, reportName, streamAnalysis, type Asker } from "@/lib/analysis";
-import { fetchConfig, fetchMe, type Providers, type User } from "@/lib/auth";
+import { signedOut } from "@/lib/auth";
 import { deleteRecord, listRecords, loadRecord, RecordError, saveRecord, type HistoryEntry } from "@/lib/records";
 import type { Chart, Settings } from "@/lib/yinpan";
+import type { Auth } from "./AuthGate";
 import type { Tab } from "./ChartApp";
 import { History } from "./History";
-import { Login } from "./Login";
 import { Report } from "./Report";
 
 type Props = {
+  auth: Auth;
   /** 一直挂载以保留报告和登录状态，只在 AI 分析、历史两个菜单下显示内容 */
   tab: Tab;
   chart: Chart | null;
@@ -45,44 +46,18 @@ const recordMessage = (e: unknown) => (e instanceof RecordError ? e.message : "�
 const EMPTY: Asker = { question: "", gender: "", birthYear: "", otherBirthYear: "" };
 const currentYear = new Date().getFullYear();
 
-export function AnalysisPanel({ tab, chart, time, settings, onLoad }: Props) {
+export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Props) {
   const [asker, setAsker] = useState<Asker>(EMPTY);
-  // undefined：还在读配置；{}：没有配置任何登录（本机开发）
-  const [providers, setProviders] = useState<Providers | undefined>(undefined);
-  const [storage, setStorage] = useState(false);
-  const [user, setUserState] = useState<User | null>(null);
   const [report, setReport] = useState<ReportData | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [history, setHistory] = useState<HistoryState | null>(null);
   const controller = useRef<AbortController | null>(null);
   const reportNode = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    localStorage.removeItem("qimen.google"); // 旧版把 Google 令牌存在这里
-    Promise.all([fetchConfig(), fetchMe()])
-      .then(([config, me]) => {
-        if (cancelled) return;
-        setUserState(me);
-        setStorage(config.storage);
-        setProviders(config.providers);
-      })
-      .catch(() => !cancelled && setProviders({}));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const loginEnabled = providers !== undefined && Object.keys(providers).length > 0;
-  const needLogin = providers === undefined || (loginEnabled && !user);
-  // 历史记录按账号分开存；本机不登录时存在 local 下
-  const canStore = storage && !needLogin;
-  const setUser = (u: User | null) => {
-    setUserState(u);
-    setHistory(null); // 换了账号，历史要重新读
-  };
+  // 能进到这里就已经登录（或本机没配置登录）；历史记录按账号分开存，本机不登录时存在 local 下
+  const canStore = auth.storage;
   const expired = (e: unknown) => {
-    if (e instanceof RecordError && e.status === 401) setUser(null);
+    if (e instanceof RecordError && e.status === 401) signedOut();
   };
 
   const running = report?.status === "running";
@@ -105,7 +80,7 @@ export function AnalysisPanel({ tab, chart, time, settings, onLoad }: Props) {
         : "";
 
   async function start() {
-    if (!chart || invalid || needLogin) return;
+    if (!chart || invalid) return;
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
@@ -132,7 +107,7 @@ export function AnalysisPanel({ tab, chart, time, settings, onLoad }: Props) {
       finish("error", "连接中断，分析没有完成，请重试。");
     } catch (e) {
       if (abort.signal.aborted) return finish("error", "已停止。");
-      if (e instanceof AnalysisError && e.status === 401) setUser(null);
+      if (e instanceof AnalysisError && e.status === 401) signedOut();
       finish("error", e instanceof TypeError ? "网络连接失败，请重试。" : (e as Error).message);
     }
   }
@@ -204,14 +179,12 @@ export function AnalysisPanel({ tab, chart, time, settings, onLoad }: Props) {
     }
   }
 
-  const login = loginEnabled && <Login providers={providers} user={user} onChange={setUser} />;
 
   if (tab === "history") {
     return (
       <section className="history" aria-label="历史记录">
         <h2>历史记录</h2>
-        {providers && !storage && <p className="hint">服务器还没有配置历史记录存储。</p>}
-        {storage && login}
+        {!canStore && <p className="hint">服务器还没有配置历史记录存储。</p>}
         {canStore && (
           <>
             <p className="hint">你保存过的分析。点一条即可恢复当时的盘、问题和分析。</p>
@@ -255,7 +228,6 @@ export function AnalysisPanel({ tab, chart, time, settings, onLoad }: Props) {
             <input inputMode="numeric" placeholder="可不填" value={asker.otherBirthYear} onChange={(e) => update({ otherBirthYear: e.target.value })} />
           </label>
         </div>
-        {login}
         <p className="hint">
           用当前的盘分析。出生年以立春为界，立春前出生的填上一年。问题和盘面会发送给 Anthropic 的 Claude 处理，结论只作传统术数参考。
         </p>
@@ -264,7 +236,7 @@ export function AnalysisPanel({ tab, chart, time, settings, onLoad }: Props) {
             停止（已 {elapsed} 秒）
           </button>
         ) : (
-          <button type="button" className="primary" disabled={!chart || !!invalid || needLogin} onClick={start}>
+          <button type="button" className="primary" disabled={!chart || !!invalid} onClick={start}>
             开始分析
           </button>
         )}

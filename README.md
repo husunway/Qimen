@@ -46,11 +46,11 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 | `APPLE_CLIENT_ID` | Apple 登录的 Services ID（如 `com.example.qimen.web`） |
 | `MICROSOFT_CLIENT_ID` | Microsoft 登录的 Application (client) ID |
 | `SESSION_SECRET` | 签登录会话 cookie 的随机串，至少 32 个字符（可用 `openssl rand -hex 32` 生成）。Vercel 上必填；改了它所有人要重新登录 |
-| `ALLOWED_EMAILS` | 允许使用 AI 分析的邮箱，逗号分隔，不分大小写；不填默认 `husunwayinc@gmail.com`。三种登录方式都按邮箱比对 |
+| `ALLOWED_EMAILS` | 允许使用本站的邮箱，逗号分隔，不分大小写；不填默认 `husunwayinc@gmail.com`。三种登录方式都按邮箱比对 |
 
 ### 登录
 
-AI 分析只对登录的授权账号开放。三个 `*_CLIENT_ID` 设了哪个，页面上就出现哪个登录按钮；部署在 Vercel 上时一个都不设就拒绝服务，本机开发一个都不设则不要求登录。
+整个网站只对登录的授权账号开放：没登录只看到登录页，排盘、化解、AI 分析、历史的接口也都要登录（只有 `/api/auth/*` 不用）。三个 `*_CLIENT_ID` 设了哪个，页面上就出现哪个登录按钮；部署在 Vercel 上时一个都不设就拒绝服务，本机开发一个都不设则不要求登录。
 
 登录时浏览器用各家的弹窗拿到 ID token，后端核验签名、受众、签发方、邮箱已验证并在允许名单里，然后发一个 30 天的会话 cookie（HttpOnly，只发往 `/api`）。页面上不保存任何令牌。Microsoft 只认个人账号（outlook.com、hotmail.com 等）和已验证域名的工作账号的邮箱；Apple 用户若选“隐藏邮件地址”，拿到的是 `@privaterelay.appleid.com` 转发地址，要把它也加进 `ALLOWED_EMAILS`。
 

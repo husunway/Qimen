@@ -5,6 +5,7 @@ import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { useApi } from "@/lib/useApi";
 import { chartUrl, type Chart, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
 import { AnalysisPanel } from "./AnalysisPanel";
+import type { Auth } from "./AuthGate";
 import { PlaceFields } from "./PlaceFields";
 import { PlateGrid } from "./PlateGrid";
 import { PlateView } from "./PlateView";
@@ -29,7 +30,7 @@ function shiftHours(time: string, hours: number): string {
   return new Date(Date.parse(`${time}:00Z`) + hours * 3600_000).toISOString().slice(0, 16);
 }
 
-export function ChartApp() {
+export function ChartApp({ auth }: { auth: Auth }) {
   // 时间、时区、已存设置和网址里的菜单只有浏览器知道，挂载后再填
   const [query, setQuery] = useState<Query | null>(null);
   const [tab, setTabState] = useState<Tab>("yin");
@@ -144,6 +145,7 @@ export function ChartApp() {
 
       {!longitudeMissing && (
         <AnalysisPanel
+          auth={auth}
           tab={tab}
           chart={yinChart}
           time={time}

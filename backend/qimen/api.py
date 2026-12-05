@@ -13,6 +13,7 @@ from . import remedies, storage, yangpan
 from .facts import describe
 from .yinpan import Chart, YearBy, compute, moment
 
+# 整站只对登录的授权账号开放：除 /api/auth/* 外，每个接口都要过 auth.require_user
 app = FastAPI(title="奇门遁甲排盘 API")
 
 TIMEZONES = available_timezones()
@@ -67,19 +68,19 @@ class AnalysisRequest(BaseModel):
     other_birth_year: BirthYear | None = None
 
 
-@app.get("/api/yinpan")
+@app.get("/api/yinpan", dependencies=[Depends(auth.require_user)])
 def yinpan(params: Annotated[ChartParams, Query()]) -> Chart:
     return params.chart()
 
 
-@app.get("/api/yinpan/remedies")
+@app.get("/api/yinpan/remedies", dependencies=[Depends(auth.require_user)])
 def yinpan_remedies(params: Annotated[ChartParams, Query()]) -> remedies.RemedyReport:
     chart = params.chart()
     day_date = moment(params.time, **params.place).day_date
     return remedies.build(chart, params.time, day_date, params.chart, zi_day=params.day_start == "23")
 
 
-@app.get("/api/yangpan")
+@app.get("/api/yangpan", dependencies=[Depends(auth.require_user)])
 def yangpan_chart(params: Annotated[YangParams, Query()]) -> yangpan.YangChart:
     params.check()
     return yangpan.compute(params.time, method=params.method, **params.place)

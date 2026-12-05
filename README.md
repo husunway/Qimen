@@ -1,8 +1,8 @@
 # 奇门遁甲
 
-目前完成阴盘排盘。
+网页顶部菜单：**阴盘**（排盘、原始宫位、宫位卦象）、**阳盘**（拆补法或置闰法）、**化解**（阴盘四害逐条化解）、**AI 分析**（阴盘）、**历史**（Azure Blob Storage）。菜单记在网址里，如 `#yang`。
 
-- `backend/`：Python 排盘引擎（`qimen/yinpan.py`）和 FastAPI 接口（`qimen/api.py`）
+- `backend/`：Python 排盘引擎（阴盘 `qimen/yinpan.py`、阳盘 `qimen/yangpan.py`、化解 `qimen/remedies.py`）和 FastAPI 接口（`qimen/api.py`）
 - `frontend/`：Next.js 网页，`/api/*` 转发到后端，地址由环境变量 `BACKEND_URL` 指定，默认 `http://127.0.0.1:8000`
 
 ## 运行
@@ -42,14 +42,58 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 | `ANTHROPIC_FOUNDRY_BASE_URL` | Foundry 地址，形如 `https://<资源名>.services.ai.azure.com/anthropic/`；直接粘贴带 `/v1/messages` 的完整地址也可以 |
 | `CLAUDE_MODEL` | 模型名，Foundry 上是部署名；不填默认 `claude-opus-5-5` |
 | `ANTHROPIC_API_KEY` | 不用 Foundry 时，直接用 Claude API 的密钥。两种都没设，接口返回 503 |
-| `GOOGLE_CLIENT_ID` | Google 登录的 OAuth Client ID。AI 分析只对登录的授权账号开放；部署在 Vercel 上时不设就拒绝服务，本机开发不设则不要求登录 |
-| `ALLOWED_EMAILS` | 允许使用 AI 分析的 Google 账号，逗号分隔；不填默认 `husunwayinc@gmail.com` |
+| `GOOGLE_CLIENT_ID` | Google 登录的 OAuth Client ID |
+| `APPLE_CLIENT_ID` | Apple 登录的 Services ID（如 `com.example.qimen.web`） |
+| `MICROSOFT_CLIENT_ID` | Microsoft 登录的 Application (client) ID |
+| `SESSION_SECRET` | 签登录会话 cookie 的随机串，至少 32 个字符（可用 `openssl rand -hex 32` 生成）。Vercel 上必填；改了它所有人要重新登录 |
+| `ALLOWED_EMAILS` | 允许使用 AI 分析的邮箱，逗号分隔，不分大小写；不填默认 `husunwayinc@gmail.com`。三种登录方式都按邮箱比对 |
 
-创建 Client ID：Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID，类型选 Web application，Authorized JavaScript origins 填 `https://qimen-ruby.vercel.app`、`http://localhost:3000` 和 `http://localhost`，不需要 redirect URI 和 client secret。
+### 登录
 
-存入 Google Drive、载入历史用同一个 Client ID，在浏览器里直接调用 Drive API，权限只要 `drive.file`（只能读写本站建的文件）。需要在同一个 Google Cloud 项目里启用 **Google Drive API**，并在 OAuth consent screen 的 Data access 里加上 `.../auth/drive.file`。每条记录在 Drive 的“奇门阴盘”文件夹里存两个文件：`.json` 供载入历史，`.html` 可在 Drive 里直接打开阅读；同名时加 `_v2`、`_v3`，不覆盖。
+AI 分析只对登录的授权账号开放。三个 `*_CLIENT_ID` 设了哪个，页面上就出现哪个登录按钮；部署在 Vercel 上时一个都不设就拒绝服务，本机开发一个都不设则不要求登录。
+
+登录时浏览器用各家的弹窗拿到 ID token，后端核验签名、受众、签发方、邮箱已验证并在允许名单里，然后发一个 30 天的会话 cookie（HttpOnly，只发往 `/api`）。页面上不保存任何令牌。Microsoft 只认个人账号（outlook.com、hotmail.com 等）和已验证域名的工作账号的邮箱；Apple 用户若选“隐藏邮件地址”，拿到的是 `@privaterelay.appleid.com` 转发地址，要把它也加进 `ALLOWED_EMAILS`。
+
+- **Google**：Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID，类型选 Web application，Authorized JavaScript origins 填 `https://qimen-ruby.vercel.app`、`http://localhost:3000` 和 `http://localhost`，不需要 redirect URI 和 client secret。
+- **Microsoft**：Azure 门户 → Microsoft Entra ID → App registrations → New registration，Supported account types 选“任何组织目录中的帐户和个人 Microsoft 帐户”，Redirect URI 平台选 **Single-page application (SPA)**，填 `https://qimen-ruby.vercel.app/auth/microsoft`；建好后在 Authentication 里再加 `http://localhost:3000/auth/microsoft`。不需要 client secret。把 Overview 里的 Application (client) ID 填进 `MICROSOFT_CLIENT_ID`。
+- **Apple**：需要 Apple Developer Program 会员（每年 99 美元）。Certificates, Identifiers & Profiles → Identifiers：先建（或用已有的）App ID 并勾选 Sign in with Apple；再建一个 **Services ID**，勾选 Sign in with Apple → Configure，Primary App ID 选刚才的 App ID，Domains 填 `qimen-ruby.vercel.app`，Return URLs 填 `https://qimen-ruby.vercel.app/`（末尾斜杠不能少）。Services ID 的 Identifier 填进 `APPLE_CLIENT_ID`。Apple 不接受 localhost，只能在线上测试。
+
+### 历史记录
+
+分析完成后点“存入历史”，存进 Azure Blob Storage；“历史”菜单列出自己存过的记录，点一条恢复当时的盘、问题和分析，也可以打开报告页或删除。存储的访问密钥只在服务器上，浏览器经 `/api/records` 读写，每个账号只看得到自己的记录。
+
+| 变量 | 说明 |
+| --- | --- |
+| `AZURE_STORAGE_ACCOUNT` | 存储账户名 |
+| `AZURE_STORAGE_KEY` | 存储账户的访问密钥（Access keys 页面的 key1 或 key2） |
+| `AZURE_STORAGE_CONTAINER` | 容器名，不填默认 `qimen`；不存在时第一次保存会自动建（私有） |
+| `AZURE_STORAGE_CONNECTION_STRING` | 也可以不填上面两项，直接粘贴 Access keys 页面的连接字符串 |
+
+建存储账户：Azure 门户 → Storage accounts → Create，性能选 Standard、冗余选 LRS 即可。建好后在 Security + networking → Access keys 里点 Show 复制。不要打开匿名访问（Allow Blob anonymous access 保持关闭）。
+
+每条记录在容器里存两个 blob，放在 `<登录邮箱>/` 下（本机不登录时在 `local/` 下）：`<id>.json` 供载入，`<id>.html` 是报告页。报告页由服务器以沙箱方式返回，页面里的脚本不会执行。没有配置存储时，“存入历史”按钮不出现，历史页提示未配置。
 
 改分析规则只需改 skill 文件：`SKILL.md` 是规则和输出格式，`references/` 是用神类象和十干克应表。
+
+## 阳盘
+
+时家转盘，布盘与阴盘相同（天禽寄坤二），不排隐干。按节气三元定局：节气对应的上、中、下元局数见 `yangpan.JU_TABLE`；元按日柱符头（甲、己日），符头地支为子午卯酉为上元、寅申巳亥为中元、辰戌丑未为下元。
+
+- **拆补法**（默认）：节气按交接的实际时刻。
+- **置闰法**：上元符头先于节气为超神，后于节气为接气。冬至、夏至前的上元符头相差不超过 9 天即超神用之；超过则在其前的大雪、芒种置闰，重复一个节气的三元。例如 2024 年闰大雪，冬至从 12-26 甲子日接气。
+
+## 阴盘化解
+
+“化解”页对当前阴盘的四害（含地盘干、隐干、星门）按宫归并，逐项给出原则、择时择日、方位象法和行事建议，全部由程序推算：
+
+| 四害 | 化解原则 | 择时 |
+| --- | --- | --- |
+| 空亡 | 填实或冲实 | 空亡地支或其对冲地支的日、时 |
+| 入墓 | 冲墓（乾戌、艮丑、巽辰、坤未） | 与墓库相冲地支的日、时 |
+| 击刑 | 以合解刑 | 与受刑地支六合的日、时 |
+| 门迫 | 五行通关（门所生、又生宫者） | 之后该门不受迫的时辰（逐个时辰重新起局） |
+
+时辰换算回当地钟表时间（含真太阳时修正），择日列 30 天内、择时列 36 小时内最先到的三次。
 
 ## 排盘规则
 

@@ -39,14 +39,14 @@ export async function* streamAnalysis(
   time: string,
   settings: Settings,
   asker: Asker,
-  token: string | null,
   signal: AbortSignal,
 ): AsyncGenerator<AnalysisEvent> {
   const year = (s: string) => (s.trim() ? Number(s) : null);
   const res = await fetch("/api/yinpan/analysis", {
     method: "POST",
     signal,
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    // 登录会话在 HttpOnly cookie 里，浏览器自动带上
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chart: {
         time,

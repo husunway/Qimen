@@ -4,9 +4,10 @@ import type { RefObject } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { downloadHtml, printPdf, reportName } from "@/lib/analysis";
+import { reportUrl } from "@/lib/records";
 import type { ReportData } from "./AnalysisPanel";
 import { PlateGrid } from "./PlateGrid";
-import { Summary } from "./Summary";
+import { Summary, yinJu } from "./Summary";
 
 /** 按二级标题分节，第六章"化解办法"单独加框 */
 function sections(markdown: string): string[] {
@@ -20,12 +21,12 @@ type Props = {
   data: ReportData;
   elapsed: number;
   ref: RefObject<HTMLElement | null>;
-  /** 配置了 Google 登录且已登录时才有 */
-  onSaveDrive?: () => void;
+  /** 服务器配置了存储、且已登录时才有 */
+  onSave?: () => void;
 };
 
-export function Report({ data, elapsed, ref: node, onSaveDrive }: Props) {
-  const drive = data.drive;
+export function Report({ data, elapsed, ref: node, onSave }: Props) {
+  const saved = data.saved;
   const name = reportName(data.time, data.question);
   const { plate } = data.chart;
   const time = data.time.replace("T", " ");
@@ -43,7 +44,7 @@ export function Report({ data, elapsed, ref: node, onSaveDrive }: Props) {
 
       <section className="report-section">
         <h3>一、盘面基本信息</h3>
-        <Summary chart={data.chart} />
+        <Summary chart={data.chart} ju={yinJu(data.chart)} />
         <PlateGrid plate={plate} markHarms />
         <p className="hint">
           底色标出的宫有空亡、天盘干入墓或击刑、门迫。地盘干、隐干和星门的四害见第四章。
@@ -72,23 +73,23 @@ export function Report({ data, elapsed, ref: node, onSaveDrive }: Props) {
           <button type="button" onClick={() => printPdf(name)}>
             存为 PDF
           </button>
-          {onSaveDrive && drive?.status !== "saved" && (
-            <button type="button" disabled={drive?.status === "saving"} onClick={onSaveDrive}>
-              {drive?.status === "saving" ? "正在存入……" : "存入 Google Drive"}
+          {onSave && saved?.status !== "saved" && (
+            <button type="button" disabled={saved?.status === "saving"} onClick={onSave}>
+              {saved?.status === "saving" ? "正在保存……" : "存入历史"}
             </button>
           )}
-          {drive?.status === "saved" && (
-            <p className="drive-note">
-              已存入 Google Drive
-              {drive.link && (
+          {saved?.status === "saved" && (
+            <p className="save-note">
+              已存入历史
+              {saved.id && (
                 <>
                   {" · "}
-                  <a href={drive.link} target="_blank" rel="noopener noreferrer">打开</a>
+                  <a href={reportUrl(saved.id)} target="_blank" rel="noopener noreferrer">打开报告页</a>
                 </>
               )}
             </p>
           )}
-          {drive?.status === "error" && <p className="error drive-note" role="alert">{drive.error}</p>}
+          {saved?.status === "error" && <p className="error save-note" role="alert">{saved.error}</p>}
         </div>
       )}
     </article>

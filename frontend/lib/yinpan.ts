@@ -1,4 +1,4 @@
-// 与 backend/qimen/yinpan.py 中的数据类一一对应
+// 与 backend/qimen 中 yinpan.py、yangpan.py、remedies.py 的数据类一一对应
 
 export type Palace = {
   palace: number;
@@ -32,15 +32,44 @@ export type Plate = {
   palaces: Palace[];
 };
 
-export type Chart = {
+/** 阴盘、阳盘共有的部分 */
+export type BaseChart = {
   solar_time: { time: string; longitude_minutes: number; equation_minutes: number } | null;
   pillars: { year: string; month: string; day: string; hour: string };
   lunar: { year: string; month: number; day: number; text: string };
-  ju_terms: number[];
   prev_term: { name: string; time: string };
   next_term: { name: string; time: string };
   plate: Plate;
 };
+
+export type Chart = BaseChart & { ju_terms: number[] };
+
+export type YangChart = BaseChart & {
+  ju_info: {
+    method: "chaibu" | "zhirun";
+    term: string;
+    yuan: string;
+    fu_tou: string;
+    fu_tou_date: string;
+    term_date: string;
+    lead_days: number | null;
+    run: boolean;
+  };
+};
+
+export type Timing = { when: string; why: string };
+export type Remedy = {
+  palace: string;
+  direction: string;
+  kind: "空亡" | "入墓" | "击刑" | "门迫";
+  subjects: string[];
+  principle: string;
+  days: Timing[];
+  hours: Timing[];
+  image: string;
+  action: string;
+};
+export type RemedyReport = { total_harms: number; remedies: Remedy[]; note: string };
 
 export type Settings = {
   dayStart: "23" | "0";
@@ -49,14 +78,11 @@ export type Settings = {
   city: string; // 空串为自定义地点
   longitude: string; // 保留输入原文，便于键入负号和小数点
   tz: string;
+  yangMethod: "chaibu" | "zhirun";
 };
 
-/** time 为 settings.tz 的钟表时间，形如 2025-02-08T09:09 */
-export async function fetchChart(
-  time: string,
-  settings: Settings,
-  signal: AbortSignal,
-): Promise<Chart> {
+/** 排盘接口的地址；time 为 settings.tz 的钟表时间，形如 2025-02-08T09:09 */
+export function chartUrl(path: string, time: string, settings: Settings): string {
   const query = new URLSearchParams({
     time,
     day_start: settings.dayStart,
@@ -65,7 +91,12 @@ export async function fetchChart(
     true_solar: String(settings.trueSolar),
   });
   if (settings.trueSolar) query.set("longitude", settings.longitude);
-  const res = await fetch(`/api/yinpan?${query}`, { signal });
+  if (path === "/api/yangpan") query.set("method", settings.yangMethod);
+  return `${path}?${query}`;
+}
+
+export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
+  const res = await fetch(url, { signal });
   if (res.status === 422) throw new Error("时间或地点无效，请检查时间（1900 至 2100 年）、经度和时区。");
   if (!res.ok) throw new Error("排盘服务没有响应，请确认后端已启动后重试。");
   return res.json();

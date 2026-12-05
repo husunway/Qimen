@@ -5,7 +5,7 @@ build_plate()  由阴阳遁、局数和时柱直接布盘，不涉及历法
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -143,7 +143,8 @@ def _lodged(stems: dict[int, str], palace: int) -> list[str]:
     return [stems[2], stems[5]] if palace == 2 else [stems[palace]]
 
 
-def build_plate(dun: Dun, ju: int, hour_index: int) -> Plate:
+def build_plate(dun: Dun, ju: int, hour_index: int, with_hidden: bool = True) -> Plate:
+    """with_hidden=False 时不排隐干（阳盘）。"""
     step = 1 if dun == "阳" else -1
     earth = _fly("戊", ju, step)
     palace_of = {stem: palace for palace, stem in earth.items()}
@@ -177,7 +178,9 @@ def build_plate(dun: Dun, ju: int, hour_index: int) -> Plate:
         star_from = (i - hour_ring + lead_ring) % 8
         heaven = _lodged(earth, RING[star_from])
         gate = GATES[(i - gate_ring + lead_ring) % 8]
-        if hidden_fly:
+        if not with_hidden:
+            hidden = []
+        elif hidden_fly:
             hidden = _lodged(hidden_fly, palace)
         else:
             hidden = _lodged(earth, RING[(i - gate_ring + hour_ring) % 8])
@@ -221,20 +224,31 @@ def _lunar(t: datetime):
     return Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, t.second).getLunar()
 
 
-def compute(
+@dataclass(frozen=True)
+class Moment:
+    """阴盘、阳盘共用的历法部分。"""
+    solar_time: SolarTime | None
+    local_time: datetime  # 定日时所用的当地时间（真太阳时或钟表时间）
+    day_date: date  # 日柱所属的日期：子初换日时 23 点后算次日
+    pillars: Pillars
+    lunar: LunarDate
+    lunar_day: object  # lunar_python 的 Lunar，农历日按 day_date
+    prev_term: SolarTerm  # 按节气交接的绝对时刻
+    next_term: SolarTerm
+
+
+def moment(
     time: datetime,
     longitude: float | None = None,
     tz: str = "Asia/Shanghai",
     day_start: Literal[0, 23] = 23,
-    year_by: YearBy = "lichun",
-) -> Chart:
-    """起局。年柱、月柱、阴阳遁取决于节气的绝对时刻；日柱、时柱、农历日取当地时间。
+) -> Moment:
+    """年柱、月柱、节气取决于节气的绝对时刻；日柱、时柱、农历日取当地时间。
 
     time       当地钟表时间，不带时区
     longitude  东经为正；给出则当地时间按真太阳时计，None 则直接用钟表时间
     tz         钟表时间所在的 IANA 时区，夏令时自动处理
     day_start  23 = 子初换日；0 = 零点换日（日柱与农历日一致处理）
-    year_by    定局用的年支：lichun = 立春换年；lunar = 正月初一换年
     """
     instant = time.replace(tzinfo=ZoneInfo(tz))
     solar_time = None if longitude is None else true_solar_time(instant, longitude)
@@ -243,14 +257,42 @@ def compute(
     season = _lunar(instant.astimezone(BEIJING))
     local = _lunar(local_time)
     late_zi = day_start == 23 and local_time.hour == 23
+    day_date = local_time.date() + timedelta(days=1 if late_zi else 0)
     lunar_day = _lunar(local_time + timedelta(days=1)) if late_zi else local
 
-    pillars = Pillars(
-        year=season.getYearInGanZhiExact(),
-        month=season.getMonthInGanZhiExact(),
-        day=local.getDayInGanZhiExact() if day_start == 23 else local.getDayInGanZhiExact2(),
-        hour=local.getTimeInGanZhi(),
+    prev_term, next_term = season.getPrevJieQi(), season.getNextJieQi()
+    return Moment(
+        solar_time=solar_time,
+        local_time=local_time,
+        day_date=day_date,
+        pillars=Pillars(
+            year=season.getYearInGanZhiExact(),
+            month=season.getMonthInGanZhiExact(),
+            day=local.getDayInGanZhiExact() if day_start == 23 else local.getDayInGanZhiExact2(),
+            hour=local.getTimeInGanZhi(),
+        ),
+        lunar=LunarDate(
+            year=lunar_day.getYearInGanZhi(),
+            month=lunar_day.getMonth(),
+            day=lunar_day.getDay(),
+            text=f"{lunar_day.getMonthInChinese()}月{lunar_day.getDayInChinese()}",
+        ),
+        lunar_day=lunar_day,
+        prev_term=SolarTerm(prev_term.getName(), prev_term.getSolar().toYmdHms()),
+        next_term=SolarTerm(next_term.getName(), next_term.getSolar().toYmdHms()),
     )
+
+
+def compute(
+    time: datetime,
+    longitude: float | None = None,
+    tz: str = "Asia/Shanghai",
+    day_start: Literal[0, 23] = 23,
+    year_by: YearBy = "lichun",
+) -> Chart:
+    """阴盘起局。参数见 moment()；year_by 为定局用的年支：lichun = 立春换年；lunar = 正月初一换年。"""
+    m = moment(time, longitude, tz, day_start)
+    pillars, lunar_day = m.pillars, m.lunar_day
 
     # 阴盘定局：(年支序数 + 农历月 + 农历日 + 时支序数) ÷ 9 取余，余 0 作 9。闰月按本月月数。
     year_zhi = lunar_day.getYearZhi() if year_by == "lunar" else pillars.year[1]
@@ -260,21 +302,14 @@ def compute(
         lunar_day.getDay(),
         ZHI.index(pillars.hour[1]) + 1,
     ]
-
-    prev_term, next_term = season.getPrevJieQi(), season.getNextJieQi()
-    dun: Dun = "阳" if prev_term.getName() in YANG_TERMS else "阴"
+    dun: Dun = "阳" if m.prev_term.name in YANG_TERMS else "阴"
 
     return Chart(
-        solar_time=solar_time,
+        solar_time=m.solar_time,
         pillars=pillars,
-        lunar=LunarDate(
-            year=lunar_day.getYearInGanZhi(),
-            month=lunar_day.getMonth(),
-            day=lunar_day.getDay(),
-            text=f"{lunar_day.getMonthInChinese()}月{lunar_day.getDayInChinese()}",
-        ),
+        lunar=m.lunar,
         ju_terms=ju_terms,
-        prev_term=SolarTerm(prev_term.getName(), prev_term.getSolar().toYmdHms()),
-        next_term=SolarTerm(next_term.getName(), next_term.getSolar().toYmdHms()),
+        prev_term=m.prev_term,
+        next_term=m.next_term,
         plate=build_plate(dun, _wrap9(sum(ju_terms)), ganzhi_index(pillars.hour)),
     )

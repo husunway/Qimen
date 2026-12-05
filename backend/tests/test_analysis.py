@@ -3,12 +3,12 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import anthropic
-import google.auth.exceptions as google_exceptions
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
 from qimen import analysis, api, auth
+from tests.test_auth import SECRET, session_cookie
 from qimen.facts import (
     describe, gate_relation, list_harms, strengths, visible_stem, year_ganzhi,
 )
@@ -119,7 +119,7 @@ class FakeStream:
 def post(monkeypatch):
     calls = []
 
-    def run(stream=None, body=BODY, headers=None):
+    def run(stream=None, body=BODY, headers=None, cookies=None):
         def fake_client():
             def start(**kwargs):
                 calls.append(kwargs)
@@ -128,14 +128,15 @@ def post(monkeypatch):
 
         monkeypatch.setattr(analysis.anthropic, "AsyncAnthropic", fake_client)
         monkeypatch.setattr(analysis.anthropic, "AsyncAnthropicFoundry", lambda **kw: calls.append(kw) or fake_client())
-        res = TestClient(api.app).post("/api/yinpan/analysis", json=body, headers=headers)
+        client = TestClient(api.app, base_url="https://testserver", cookies=cookies)
+        res = client.post("/api/yinpan/analysis", json=body, headers=headers)
         events = [json.loads(line) for line in res.text.splitlines()] if res.status_code == 200 else None
         return res, events
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     for name in ("ANTHROPIC_FOUNDRY_API_KEY", "ANTHROPIC_FOUNDRY_BASE_URL", "CLAUDE_MODEL"):
         monkeypatch.delenv(name, raising=False)
-    for name in ("GOOGLE_CLIENT_ID", "ALLOWED_EMAILS"):
+    for name in ("GOOGLE_CLIENT_ID", "APPLE_CLIENT_ID", "MICROSOFT_CLIENT_ID", "ALLOWED_EMAILS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.delenv("VERCEL", raising=False)
     run.calls = calls
@@ -174,68 +175,22 @@ def test_heartbeat_while_thinking(post, monkeypatch):
     assert events[0] == {"type": "ping"} and events[-1] == {"type": "done"}
 
 
-@pytest.fixture
-def google(monkeypatch):
-    """假的 Google 核验：令牌 "good:<邮箱>"、"unverified:<邮箱>" 通过签名检查，其他一律无效。"""
-    def verify(token):
-        kind, _, email = token.partition(":")
-        if kind not in ("good", "unverified"):
-            raise ValueError("bad token")
-        return {"email": email, "email_verified": kind == "good"}
-
-    monkeypatch.setenv("GOOGLE_CLIENT_ID", "cid.apps.googleusercontent.com")
-    monkeypatch.setattr(auth, "verify_token", verify)
-
-
-def bearer(token):
-    return {"Authorization": f"Bearer {token}"}
-
-
-def test_google_login_required(post, google):
+def test_login_required_when_a_provider_is_configured(post, monkeypatch):
+    """会话 cookie 的签发、核验见 test_auth.py；这里只看分析接口是否把关。"""
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "cid")
+    monkeypatch.setenv("SESSION_SECRET", SECRET)
     assert post()[0].status_code == 401
-    assert post(headers=bearer("forged"))[0].status_code == 401
-    assert post(headers={"Authorization": "good:husunwayinc@gmail.com"})[0].status_code == 401
-    assert post(headers=bearer("good:someone@gmail.com"))[0].status_code == 403
-    assert post(headers=bearer("unverified:husunwayinc@gmail.com"))[0].status_code == 403
+    assert post(cookies={auth.COOKIE: "forged"})[0].status_code == 401
     assert post.calls == []
-    res, events = post(FakeStream(["好"]), headers=bearer("good:HusunwayInc@gmail.com"))
+    cookie = session_cookie(auth.User("husunwayinc@gmail.com", "google"))
+    res, events = post(FakeStream(["好"]), cookies={auth.COOKIE: cookie})
     assert res.status_code == 200 and events[-1] == {"type": "done"}
-
-
-def test_allowed_emails_configurable(post, google, monkeypatch):
-    monkeypatch.setenv("ALLOWED_EMAILS", "a@x.com, b@x.com")
-    assert post(headers=bearer("good:husunwayinc@gmail.com"))[0].status_code == 403
-    assert post(FakeStream(["好"]), headers=bearer("good:b@x.com"))[0].status_code == 200
-
-
-@pytest.mark.parametrize("token", ["garbage", "a.b.c", "eyJhbGciOiJSUzI1NiJ9.e30.c2ln"])
-def test_real_verifier_rejects_malformed_tokens(post, monkeypatch, token):
-    monkeypatch.setenv("GOOGLE_CLIENT_ID", "cid.apps.googleusercontent.com")
-    # 不联网：Google 公钥换成一份空的，任何令牌都对不上
-    monkeypatch.setattr(auth, "_transport", lambda url, method: SimpleNamespace(status=200, data=b"{}"))
-    assert post(headers=bearer(token))[0].status_code == 401
-
-
-def test_google_outage_is_503(post, google, monkeypatch):
-    def down(token):
-        raise google_exceptions.TransportError("offline")
-
-    monkeypatch.setattr(auth, "verify_token", down)
-    assert post(headers=bearer("good:husunwayinc@gmail.com"))[0].status_code == 503
 
 
 def test_refuses_to_run_open_on_vercel(post, monkeypatch):
     monkeypatch.setenv("VERCEL", "1")
     assert post()[0].status_code == 503
     assert post.calls == []
-
-
-def test_auth_config(monkeypatch):
-    client = TestClient(api.app)
-    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
-    assert client.get("/api/auth/config").json() == {"google_client_id": None}
-    monkeypatch.setenv("GOOGLE_CLIENT_ID", "cid")
-    assert client.get("/api/auth/config").json() == {"google_client_id": "cid"}
 
 
 def test_requires_key_and_valid_input(post, monkeypatch):

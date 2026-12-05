@@ -16,6 +16,7 @@ const DEFAULTS: Settings = {
   city: DEFAULT_CITY.name,
   longitude: String(DEFAULT_CITY.longitude),
   tz: DEFAULT_CITY.tz,
+  yangMethod: "chaibu",
 };
 export function loadSettings(): Settings {
   try {

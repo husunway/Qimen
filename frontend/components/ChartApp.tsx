@@ -2,15 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
-import { fetchChart, type Chart, type Settings } from "@/lib/yinpan";
+import { useApi } from "@/lib/useApi";
+import { chartUrl, type Chart, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
 import { AnalysisPanel } from "./AnalysisPanel";
-import { GuaGrid } from "./GuaGrid";
-import { HomeGrid } from "./HomeGrid";
 import { PlaceFields } from "./PlaceFields";
 import { PlateGrid } from "./PlateGrid";
-import { Summary } from "./Summary";
+import { PlateView } from "./PlateView";
+import { RemedyList } from "./RemedyList";
+import { Summary, yangJu, yinJu } from "./Summary";
 
 type Query = { time: string; settings: Settings };
+
+export const TABS = [
+  ["yin", "阴盘"],
+  ["yang", "阳盘"],
+  ["remedy", "化解"],
+  ["ai", "AI 分析"],
+  ["history", "历史"],
+] as const;
+export type Tab = (typeof TABS)[number][0];
+
+const isTab = (s: string): s is Tab => TABS.some(([t]) => t === s);
 
 // 用 UTC 做加减，避免所在时区的夏令时造成跳时
 function shiftHours(time: string, hours: number): string {
@@ -18,39 +30,34 @@ function shiftHours(time: string, hours: number): string {
 }
 
 export function ChartApp() {
-  // 时间、时区和已存设置只有浏览器知道，挂载后再填
+  // 时间、时区、已存设置和网址里的菜单只有浏览器知道，挂载后再填
   const [query, setQuery] = useState<Query | null>(null);
-  const [chart, setChart] = useState<Chart | null>(null);
-  const [error, setError] = useState("");
-  const [view, setView] = useState<"chart" | "home" | "gua">("chart");
+  const [tab, setTabState] = useState<Tab>("yin");
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const settings = loadSettings();
       setQuery({ settings, time: nowIn(settings.tz) });
+      const hash = location.hash.slice(1);
+      if (isTab(hash)) setTabState(hash);
     });
     return () => cancelAnimationFrame(id);
   }, []);
 
+  function setTab(next: Tab) {
+    setTabState(next);
+    history.replaceState(null, "", `#${next}`);
+  }
+
   const longitudeMissing =
     query !== null && query.settings.trueSolar && query.settings.longitude.trim() === "";
+  const ready = query !== null && !longitudeMissing;
+  const url = (path: string, on: boolean) => (ready && on ? chartUrl(path, query.time, query.settings) : null);
 
-  useEffect(() => {
-    if (!query || longitudeMissing) return;
-    const controller = new AbortController();
-    fetchChart(query.time, query.settings, controller.signal).then(
-      (c) => {
-        setChart(c);
-        setError("");
-      },
-      (e: Error) => {
-        if (controller.signal.aborted) return;
-        setChart(null);
-        setError(e instanceof TypeError ? "网络连接失败，请重试。" : e.message);
-      },
-    );
-    return () => controller.abort();
-  }, [query, longitudeMissing]);
+  // 阴盘总是要排（化解、AI 分析都用它）；阳盘和化解只在打开时才请求
+  const yin = useApi<Chart>(url("/api/yinpan", true));
+  const yang = useApi<YangChart>(url("/api/yangpan", tab === "yang"));
+  const remedy = useApi<RemedyReport>(url("/api/yinpan/remedies", tab === "remedy"));
 
   if (!query) return null;
   const { time, settings } = query;
@@ -62,95 +69,132 @@ export function ChartApp() {
     setQuery({ time, settings: next });
   }
 
-  const message = longitudeMissing ? "请填写经度，或关闭真太阳时。" : error;
+  const usesChart = tab !== "history";
+  const error = longitudeMissing
+    ? "请填写经度，或关闭真太阳时。"
+    : tab === "yang"
+      ? yang.error
+      : tab === "remedy"
+        ? yin.error || remedy.error
+        : usesChart
+          ? yin.error
+          : "";
+  const yinChart = yin.error ? null : yin.data;
 
   return (
     <>
-      <div className="controls">
-        <label className="field">
-          起局时间（当地钟表时间）
-          <input
-            type="datetime-local"
-            min="1900-01-01T00:00"
-            max="2100-12-31T23:59"
-            value={time}
-            onChange={(e) => e.target.value && setTime(e.target.value)}
-          />
-        </label>
-        <div className="buttons">
-          <button type="button" onClick={() => setTime(shiftHours(time, -2))}>上一时辰</button>
-          <button type="button" onClick={() => setTime(nowIn(settings.tz))}>现在</button>
-          <button type="button" onClick={() => setTime(shiftHours(time, 2))}>下一时辰</button>
-        </div>
-        <PlaceFields settings={settings} onChange={update} />
-      </div>
+      <nav className="tabs" aria-label="功能">
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={id === tab ? "active" : ""}
+            aria-current={id === tab ? "page" : undefined}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
 
-      {message && <p className="error" role="alert">{message}</p>}
-
-      {chart && !message && (
-        <>
-          <Summary chart={chart} />
+      {usesChart && (
+        <div className="controls">
+          <label className="field">
+            起局时间（当地钟表时间）
+            <input
+              type="datetime-local"
+              min="1900-01-01T00:00"
+              max="2100-12-31T23:59"
+              value={time}
+              onChange={(e) => e.target.value && setTime(e.target.value)}
+            />
+          </label>
           <div className="buttons">
-            <button type="button" className="toggle" onClick={() => setView(view === "home" ? "chart" : "home")}>
-              {view === "home" ? "返回排盘" : "查看原始宫位"}
-            </button>
-            <button type="button" className="toggle" onClick={() => setView(view === "gua" ? "chart" : "gua")}>
-              {view === "gua" ? "返回排盘" : "查看宫位卦象"}
-            </button>
+            <button type="button" onClick={() => setTime(shiftHours(time, -2))}>上一时辰</button>
+            <button type="button" onClick={() => setTime(nowIn(settings.tz))}>现在</button>
+            <button type="button" onClick={() => setTime(shiftHours(time, 2))}>下一时辰</button>
           </div>
-          {view === "home" && <HomeGrid />}
-          {view === "gua" && <GuaGrid plate={chart.plate} />}
-          {view === "chart" && (
-            <>
-              <PlateGrid plate={chart.plate} />
-              <div className="legend">
-                <p>每宫左列为八神、天盘干、地盘干，右列为隐干、九星、八门。</p>
-                <ul>
-                  <li><b className="harm">刑</b>击刑</li>
-                  <li><b className="harm">墓</b>入墓</li>
-                  <li><b className="tag">迫</b>门迫</li>
-                  <li><b className="tag">空</b>时空亡</li>
-                  <li><b className="tag horse">马</b>马星</li>
-                </ul>
-              </div>
-            </>
-          )}
+          <PlaceFields settings={settings} onChange={update} />
+        </div>
+      )}
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {tab === "yin" && yinChart && !error && (
+        <>
+          <Summary chart={yinChart} ju={yinJu(yinChart)} />
+          <PlateView plate={yinChart.plate} withHidden />
         </>
       )}
 
-      {!longitudeMissing && <AnalysisPanel
-          chart={error ? null : chart}
+      {tab === "yang" && yang.data && !error && (
+        <>
+          <Summary chart={yang.data} ju={yangJu(yang.data)} />
+          <PlateView plate={yang.data.plate} withHidden={false} />
+        </>
+      )}
+
+      {tab === "remedy" && yinChart && !error && (
+        <>
+          <Summary chart={yinChart} ju={yinJu(yinChart)} />
+          <PlateGrid plate={yinChart.plate} markHarms />
+          {remedy.data && <RemedyList report={remedy.data} />}
+        </>
+      )}
+
+      {!longitudeMissing && (
+        <AnalysisPanel
+          tab={tab}
+          chart={yinChart}
           time={time}
           settings={settings}
-          onLoad={(t, s) => setQuery({ time: t, settings: s })}
-        />}
+          onLoad={(t, s) => {
+            // 旧记录里没有后来新增的设置项，用当前的补上
+            setQuery({ time: t, settings: { ...settings, ...s } });
+            setTab("ai");
+          }}
+        />
+      )}
 
-      <details>
-        <summary>排盘方法</summary>
-        <label className="field">
-          换日
-          <select
-            value={settings.dayStart}
-            onChange={(e) => update({ dayStart: e.target.value as Settings["dayStart"] })}
-          >
-            <option value="23">子初换日（23:00）</option>
-            <option value="0">零点换日（0:00）</option>
-          </select>
-        </label>
-        <label className="field">
-          定局所用年支
-          <select
-            value={settings.yearBy}
-            onChange={(e) => update({ yearBy: e.target.value as Settings["yearBy"] })}
-          >
-            <option value="lichun">立春换年</option>
-            <option value="lunar">正月初一换年</option>
-          </select>
-        </label>
-        <p>
-          启用真太阳时后，日柱、时柱、农历日和换日都按真太阳时；年柱、月柱、阴阳遁按节气交接的实际时刻。闰月按本月月数定局，天禽寄坤二宫。击刑、入墓只标天盘干。
-        </p>
-      </details>
+      {usesChart && (
+        <details>
+          <summary>排盘设置</summary>
+          <label className="field">
+            换日
+            <select
+              value={settings.dayStart}
+              onChange={(e) => update({ dayStart: e.target.value as Settings["dayStart"] })}
+            >
+              <option value="23">子初换日（23:00）</option>
+              <option value="0">零点换日（0:00）</option>
+            </select>
+          </label>
+          <label className="field">
+            阴盘定局所用年支
+            <select
+              value={settings.yearBy}
+              onChange={(e) => update({ yearBy: e.target.value as Settings["yearBy"] })}
+            >
+              <option value="lichun">立春换年</option>
+              <option value="lunar">正月初一换年</option>
+            </select>
+          </label>
+          <label className="field">
+            阳盘定局法
+            <select
+              value={settings.yangMethod}
+              onChange={(e) => update({ yangMethod: e.target.value as Settings["yangMethod"] })}
+            >
+              <option value="chaibu">拆补法（按节气交接时刻）</option>
+              <option value="zhirun">置闰法（超神接气，芒种大雪置闰）</option>
+            </select>
+          </label>
+          <p>
+            启用真太阳时后，日柱、时柱、农历日和换日都按真太阳时；年柱、月柱和节气按交接的实际时刻。转盘，天禽寄坤二宫。
+            阴盘按年支、农历月日、时支之和定局，排隐干；阳盘按节气三元定局，不排隐干。盘上击刑、入墓只标天盘干，化解页列出全部四害。
+          </p>
+        </details>
+      )}
     </>
   );
 }

@@ -3,14 +3,15 @@ from datetime import datetime
 from typing import Annotated, Literal
 from zoneinfo import available_timezones
 
-from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Path, Query, Response
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from . import auth
 from .analysis import build_prompt, make_backend, stream_analysis
+from . import remedies, storage, yangpan
 from .facts import describe
-from .yinpan import Chart, YearBy, compute
+from .yinpan import Chart, YearBy, compute, moment
 
 app = FastAPI(title="奇门遁甲排盘 API")
 
@@ -27,7 +28,7 @@ class ChartParams(BaseModel):
     day_start: Literal["23", "0"] = Field("23", description="换日时刻")
     year_by: YearBy = Field("lichun", description="定局用的年支以何时换年")
 
-    def chart(self) -> Chart:
+    def check(self) -> None:
         if self.time.tzinfo is not None:
             raise HTTPException(422, "time 请使用不带时区的当地时间")
         if not 1900 <= self.time.year <= 2100:
@@ -36,13 +37,23 @@ class ChartParams(BaseModel):
             raise HTTPException(422, "未知时区")
         if self.true_solar and self.longitude is None:
             raise HTTPException(422, "启用真太阳时需要提供 longitude")
-        return compute(
-            self.time,
-            longitude=self.longitude if self.true_solar else None,
-            tz=self.tz,
-            day_start=23 if self.day_start == "23" else 0,
-            year_by=self.year_by,
-        )
+
+    @property
+    def place(self) -> dict:
+        return {
+            "longitude": self.longitude if self.true_solar else None,
+            "tz": self.tz,
+            "day_start": 23 if self.day_start == "23" else 0,
+        }
+
+    def chart(self, time: datetime | None = None) -> Chart:
+        """time 不给则用 self.time；给出时按同样的地点和设置为另一时刻起局。"""
+        self.check()
+        return compute(time or self.time, year_by=self.year_by, **self.place)
+
+
+class YangParams(ChartParams):
+    method: yangpan.Method = Field("chaibu", description="定局法：chaibu 拆补法，zhirun 置闰法")
 
 
 BirthYear = Annotated[int, Field(ge=1900, le=2100)]
@@ -61,13 +72,53 @@ def yinpan(params: Annotated[ChartParams, Query()]) -> Chart:
     return params.chart()
 
 
+@app.get("/api/yinpan/remedies")
+def yinpan_remedies(params: Annotated[ChartParams, Query()]) -> remedies.RemedyReport:
+    chart = params.chart()
+    day_date = moment(params.time, **params.place).day_date
+    return remedies.build(chart, params.time, day_date, params.chart, zi_day=params.day_start == "23")
+
+
+@app.get("/api/yangpan")
+def yangpan_chart(params: Annotated[YangParams, Query()]) -> yangpan.YangChart:
+    params.check()
+    return yangpan.compute(params.time, method=params.method, **params.place)
+
+
 log = logging.getLogger(__name__)
 
 
 @app.get("/api/auth/config")
 def auth_config() -> dict:
-    """前端据此显示 Google 登录按钮；Client ID 本来就是公开的。"""
-    return {"google_client_id": auth.client_id() or None}
+    """前端据此显示已配置的登录按钮、是否能存历史；Client ID 本来就是公开的。"""
+    return {"providers": auth.client_ids(), "storage": storage.configured()}
+
+
+class SignIn(BaseModel):
+    provider: auth.Provider
+    id_token: Annotated[str, StringConstraints(min_length=20, max_length=8192)]
+
+
+@app.post("/api/auth/session")
+def sign_in(body: SignIn, response: Response) -> dict:
+    """用第三方 ID token 换本站会话 cookie。同步函数，取公钥的网络请求在线程池里跑。"""
+    user = auth.verify_id_token(body.provider, body.id_token)
+    auth.issue_session(response, user)
+    log.info("signed in %s via %s", user.email, user.provider)
+    return {"email": user.email, "provider": user.provider}
+
+
+@app.get("/api/auth/me")
+def me(session: Annotated[str | None, Cookie(alias=auth.COOKIE)] = None) -> dict:
+    """未登录返回 user: null，不报错。"""
+    user = auth.read_session(session) if auth.client_ids() else None
+    return {"user": None if user is None else {"email": user.email, "provider": user.provider}}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response) -> dict:
+    auth.clear_session(response)
+    return {"ok": True}
 
 
 @app.post("/api/yinpan/analysis")
@@ -92,3 +143,50 @@ async def analysis(
         # no-transform 防止中间代理压缩缓冲，保证逐字到达
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
+
+
+# ---- 历史记录（Azure Blob Storage） ----
+
+UserEmail = Annotated[str | None, Depends(auth.require_user)]
+RecordId = Annotated[str, Path(pattern=storage.ID_PATTERN)]
+
+
+class SaveRecord(BaseModel):
+    time: Annotated[str, StringConstraints(max_length=40)]
+    settings: dict
+    asker: dict
+    chart: dict
+    text: Annotated[str, StringConstraints(max_length=200_000)]
+    html: Annotated[str, StringConstraints(max_length=3_000_000)]
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+@app.post("/api/records")
+def save_record(body: SaveRecord, user: UserEmail) -> dict:
+    record = body.model_dump(exclude={"html", "title"})
+    return storage.save(user, record, body.html, body.title)
+
+
+@app.get("/api/records")
+def list_records(user: UserEmail) -> dict:
+    return {"records": storage.list_records(user)}
+
+
+@app.get("/api/records/{record_id}")
+def load_record(record_id: RecordId, user: UserEmail) -> dict:
+    return storage.load(user, record_id)
+
+
+@app.get("/api/records/{record_id}/html", response_class=HTMLResponse)
+def record_html(record_id: RecordId, user: UserEmail) -> HTMLResponse:
+    # 报告里有 AI 写的内容：放进沙箱，不能跑脚本、拿不到本站 cookie
+    return HTMLResponse(
+        storage.load_html(user, record_id),
+        headers={"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@app.delete("/api/records/{record_id}")
+def delete_record(record_id: RecordId, user: UserEmail) -> dict:
+    storage.delete(user, record_id)
+    return {"ok": True}

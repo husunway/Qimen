@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "阴盘奇门排盘",
-  description: "阴盘奇门遁甲在线排盘",
+  title: "奇门遁甲排盘",
+  description: "阴盘、阳盘奇门遁甲在线排盘，四害化解与 AI 分析",
 };
 
 export const viewport: Viewport = {

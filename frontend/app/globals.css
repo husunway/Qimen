@@ -362,6 +362,29 @@ details p { font-size: 13px; color: var(--muted); }
 .chuxing h3 { font-size: 15px; padding-top: 6px; border-top: 1px solid var(--line); }
 .chuxing h4 { font-size: 14px; margin-top: 6px; }
 .cx-day { display: grid; gap: 8px; }
+.jige { margin-top: 16px; }
+.learn-pages { grid-template-columns: repeat(2, 1fr); margin: 12px 0; }
+.pp-grid { margin: 12px 0; }
+.pp-grid [role=table] { display: grid; gap: 2px; max-width: 420px; background: var(--line); border: 1px solid var(--line); }
+.pp-grid [role=row] { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.pp-grid [role=cell] { display: flex; flex-direction: column; gap: 2px; min-height: 64px; padding: 4px 6px; background: var(--surface); font-size: 13px; }
+.pp-grid [role=cell].hl { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pp-palace { font-size: 11px; color: var(--muted); }
+.pp-text { white-space: pre-line; line-height: 1.4; }
+.pp-grid figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.pp-example { padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--surface); }
+.pp-formula { font-weight: 700; text-align: center; padding: 8px; border: 1px dashed var(--line); }
+.jige > summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.jige-entry { padding: 12px 0; border-top: 1px solid var(--line); scroll-margin-top: 56px; }
+.jige-entry h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; }
+.jige-verdict { font-size: 12px; font-weight: 400; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.jige-verdict.same { border-color: var(--accent); color: var(--accent); }
+.jige-verdict.none { border-style: dashed; }
+.jige-quotes { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.jige-quotes blockquote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--surface); font-family: serif; }
+.jige-quotes cite { display: block; font-size: 12px; font-style: normal; color: var(--muted); margin-top: 2px; }
+.jige-note { font-size: 14px; color: var(--muted); }
+.cx-patterns dt .link { font: inherit; padding: 0; }
 .cx-gates { display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; gap: 8px; }
 .cx-gates .hint { grid-column: 1 / -1; }
 .cx-gates button { width: auto; min-width: 0; border-radius: 999px; padding: 6px 8px; }

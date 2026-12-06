@@ -7,6 +7,7 @@ import { chartUrl, type Chart, type ChuxingGate, type ChuxingPlan, type RemedyRe
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Chuxing } from "./Chuxing";
 import { Learn } from "./Learn";
+import { PaipanGuide } from "./PaipanGuide";
 import type { Auth } from "./AuthGate";
 import { PlaceFields } from "./PlaceFields";
 import { PlateGrid } from "./PlateGrid";
@@ -23,7 +24,7 @@ export const TABS = [
   ["chuxing", "出行"],
   ["ai", "AI 分析"],
   ["history", "历史"],
-  ["learn", "用神"],
+  ["learn", "学习"],
 ] as const;
 export type Tab = (typeof TABS)[number][0];
 
@@ -34,11 +35,18 @@ function shiftHours(time: string, hours: number): string {
   return new Date(Date.parse(`${time}:00Z`) + hours * 3600_000).toISOString().slice(0, 16);
 }
 
+const LEARN_PAGES = [
+  ["paipan", "阴盘排盘"],
+  ["yongshen", "用神分析"],
+] as const;
+type LearnPage = (typeof LEARN_PAGES)[number][0];
+
 export function ChartApp({ auth }: { auth: Auth }) {
   // 时间、时区、已存设置和网址里的菜单只有浏览器知道，挂载后再填
   const [query, setQuery] = useState<Query | null>(null);
   const [tab, setTabState] = useState<Tab>("yin");
   const [gate, setGate] = useState<ChuxingGate>("开"); // 出行诀用哪个门
+  const [learnPage, setLearnPage] = useState<LearnPage>("paipan");
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -71,6 +79,13 @@ export function ChartApp({ auth }: { auth: Auth }) {
   const { time, settings } = query;
 
   const setTime = (next: string) => setQuery({ settings, time: next });
+  // 学习页的例题：2025-03-18 17:00 北京，真太阳时。只换当前的盘，不改存下的默认地点
+  const openExample = () => {
+    const next = { ...settings, city: "北京", longitude: "116.41", tz: "Asia/Shanghai", trueSolar: true };
+    setQuery({ time: "2025-03-18T17:00", settings: next });
+    setTab("yin");
+    scrollTo({ top: 0 });
+  };
   function update(patch: Partial<Settings>) {
     const next = { ...settings, ...patch };
     saveSettings(next);
@@ -131,15 +146,27 @@ export function ChartApp({ auth }: { auth: Auth }) {
       {error && <p className="error" role="alert">{error}</p>}
 
       {tab === "learn" && (
-        <Learn
-          onOpenExample={() => {
-            // 例题：2025-03-18 17:00 北京，真太阳时。只换当前的盘，不改存下的默认地点
-            const next = { ...settings, city: "北京", longitude: "116.41", tz: "Asia/Shanghai", trueSolar: true };
-            setQuery({ time: "2025-03-18T17:00", settings: next });
-            setTab("yin");
-            scrollTo({ top: 0 });
-          }}
-        />
+        <>
+          <div className="cx-gates learn-pages" role="radiogroup" aria-label="学习内容">
+            {LEARN_PAGES.map(([id, name]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={learnPage === id}
+                className={learnPage === id ? "active" : ""}
+                onClick={() => setLearnPage(id)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {learnPage === "paipan" ? (
+            <PaipanGuide onOpenExample={openExample} />
+          ) : (
+            <Learn onOpenExample={openExample} />
+          )}
+        </>
       )}
 
       {tab === "yin" && yinChart && !error && (

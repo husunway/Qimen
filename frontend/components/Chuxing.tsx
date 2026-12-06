@@ -1,5 +1,6 @@
 "use client";
 
+import { JigeGuide, JIGE_ANCHOR, showJige } from "./JigeGuide";
 import { CHUXING_GATES, type ChuxingGate, type ChuxingHour, type ChuxingPlan } from "@/lib/yinpan";
 
 const GATE_PALACES = {
@@ -37,7 +38,15 @@ function Detail({ h }: { h: ChuxingHour }) {
         <dl className="cx-patterns">
           {h.patterns.map((p) => (
             <div key={p.name}>
-              <dt>{p.name}</dt>
+              <dt>
+                {JIGE_ANCHOR[p.name] ? (
+                  <button type="button" className="link" onClick={() => showJige(p.name)}>
+                    {p.name}
+                  </button>
+                ) : (
+                  p.name
+                )}
+              </dt>
               <dd>{p.meaning}</dd>
             </div>
           ))}
@@ -143,6 +152,8 @@ export function Chuxing({
           </div>
         );
       })}
+
+      <JigeGuide />
 
       <p className="hint">
         出行诀属阳盘置闰法（不随“排盘设置”的定局法）。取{plan.gate}门所落之宫：只取宫生门、门生宫或比和（{plan.gate}门为

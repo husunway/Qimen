@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from . import auth
 from .analysis import build_prompt, make_backend, stream_analysis
-from . import remedies, storage, yangpan
+from . import chuxing, remedies, storage, yangpan
 from .facts import describe
 from .screen import reject_reason
 from .yinpan import Chart, YearBy, compute, moment
@@ -79,6 +79,17 @@ def yinpan_remedies(params: Annotated[ChartParams, Query()]) -> remedies.RemedyR
     chart = params.chart()
     day_date = moment(params.time, **params.place).day_date
     return remedies.build(chart, params.time, day_date, params.chart, zi_day=params.day_start == "23")
+
+
+class ChuxingParams(YangParams):
+    days: int = Field(3, ge=1, le=7, description="从起局时间所在日起列出几天的十二时辰")
+
+
+@app.get("/api/chuxing", dependencies=[Depends(auth.require_user)])
+def chuxing_plan(params: Annotated[ChuxingParams, Query()]) -> chuxing.Plan:
+    """奇门出行诀：当前时辰的开门吉方、吉格、评分，以及之后几天每个时辰的结果。"""
+    params.check()
+    return chuxing.plan(params.time, params.place, params.method, params.days)
 
 
 @app.get("/api/yangpan", dependencies=[Depends(auth.require_user)])

@@ -92,7 +92,7 @@ export function chartUrl(path: string, time: string, settings: Settings): string
     true_solar: String(settings.trueSolar),
   });
   if (settings.trueSolar) query.set("longitude", settings.longitude);
-  if (path === "/api/yangpan") query.set("method", settings.yangMethod);
+  if (path === "/api/yangpan" || path === "/api/chuxing") query.set("method", settings.yangMethod);
   return `${path}?${query}`;
 }
 
@@ -106,3 +106,33 @@ export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   if (!res.ok) throw new Error("排盘服务没有响应，请确认后端已启动后重试。");
   return res.json();
 }
+
+// ---- 奇门出行诀 ----
+
+export type ChuxingPattern = { name: string; meaning: string };
+
+export type ChuxingHour = {
+  hour: string;
+  range: string;
+  time: string;
+  palace: number;
+  gua: string;
+  direction: string;
+  good: boolean;
+  reasons: string[];
+  score: number | null;
+  patterns: ChuxingPattern[];
+  stems: string;
+  star: string;
+  god: string;
+  deity: string | null;
+  seal: string | null;
+  static: string | null;
+  dynamic: string[];
+};
+
+export type ChuxingPlan = {
+  method: Settings["yangMethod"];
+  current: ChuxingHour;
+  days: { date: string; lunar: string; pillars: string; hours: ChuxingHour[] }[];
+};

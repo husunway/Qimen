@@ -339,3 +339,29 @@ details p { font-size: 13px; color: var(--muted); }
   .home-cell { padding: 8px 4px; }
   .tabs button { font-size: 14px; }
 }
+
+/* 奇门出行诀 */
+.chuxing { display: grid; gap: 12px; line-height: 1.7; }
+.chuxing h2 { font: 700 20px/1.3 var(--serif); }
+.chuxing h3 { font-size: 15px; padding-top: 6px; border-top: 1px solid var(--line); }
+.chuxing h4 { font-size: 14px; margin-top: 6px; }
+.cx-day { display: grid; gap: 8px; }
+.cx-card { padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.cx-card.good { border-left: 4px solid var(--accent); }
+.cx-card > header, .cx-card > summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.cx-card > summary { cursor: pointer; }
+.cx-hour { font: 700 17px/1.4 var(--serif); }
+.cx-score { font-weight: 700; color: var(--accent); }
+.cx-dir { font-weight: 700; }
+.cx-tags { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+.cx-detail { display: grid; gap: 6px; margin-top: 8px; }
+.cx-detail ol { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
+.cx-patterns { display: grid; gap: 2px; margin: 0; }
+.cx-patterns div { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.cx-patterns dt { font-weight: 700; }
+.cx-patterns dt::before { content: "吉格【"; font-weight: 400; color: var(--muted); }
+.cx-patterns dt::after { content: "】"; font-weight: 400; color: var(--muted); }
+.cx-patterns dd { margin: 0; }
+.cx-seal { margin: 4px 0; padding: 6px 10px; color: #fff; background: var(--accent); border-radius: 6px; font-size: 14px; }
+.cx-seal b { letter-spacing: 0.15em; }
+.cx-card .link { margin-top: 6px; }

@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { useApi } from "@/lib/useApi";
-import { chartUrl, type Chart, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
+import { chartUrl, type Chart, type ChuxingPlan, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
 import { AnalysisPanel } from "./AnalysisPanel";
+import { Chuxing } from "./Chuxing";
 import { Learn } from "./Learn";
 import type { Auth } from "./AuthGate";
 import { PlaceFields } from "./PlaceFields";
@@ -19,6 +20,7 @@ export const TABS = [
   ["yin", "阴盘"],
   ["yang", "阳盘"],
   ["remedy", "化解"],
+  ["chuxing", "出行"],
   ["ai", "AI 分析"],
   ["history", "历史"],
   ["learn", "用神"],
@@ -61,6 +63,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
   const yin = useApi<Chart>(url("/api/yinpan", true));
   const yang = useApi<YangChart>(url("/api/yangpan", tab === "yang"));
   const remedy = useApi<RemedyReport>(url("/api/yinpan/remedies", tab === "remedy"));
+  const chuxing = useApi<ChuxingPlan>(url("/api/chuxing", tab === "chuxing"));
 
   if (!query) return null;
   const { time, settings } = query;
@@ -79,6 +82,8 @@ export function ChartApp({ auth }: { auth: Auth }) {
       ? yang.error
       : tab === "remedy"
         ? yin.error || remedy.error
+        : tab === "chuxing"
+          ? chuxing.error
         : usesChart
           ? yin.error
           : "";
@@ -155,6 +160,16 @@ export function ChartApp({ auth }: { auth: Auth }) {
           <PlateGrid plate={yinChart.plate} markHarms />
           {remedy.data && <RemedyList report={remedy.data} />}
         </>
+      )}
+
+      {tab === "chuxing" && chuxing.data && !error && (
+        <Chuxing
+          plan={chuxing.data}
+          onPick={(t) => {
+            setTime(t);
+            scrollTo({ top: 0 });
+          }}
+        />
       )}
 
       {!longitudeMissing && (

@@ -2,7 +2,6 @@
 
 import { CHUXING_GATES, type ChuxingGate, type ChuxingHour, type ChuxingPlan } from "@/lib/yinpan";
 
-const METHOD_NAMES = { chaibu: "拆补法", zhirun: "置闰法" } as const;
 const GATE_PALACES = { 开: "坎、艮、坤、兑", 休: "乾、兑、震、巽", 生: "离、乾、兑" } as const;
 
 function Head({ h }: { h: ChuxingHour }) {
@@ -135,10 +134,10 @@ export function Chuxing({
       })}
 
       <p className="hint">
-        按阳盘（{METHOD_NAMES[plan.method]}）取{plan.gate}门所落之宫：只取宫生门、门生宫或比和（{plan.gate}门为
+        出行诀属阳盘置闰法（不随“排盘设置”的定局法）。取{plan.gate}门所落之宫：只取宫生门、门生宫或比和（{plan.gate}门为
         {GATE_PALACES[plan.gate]}），门迫、宫克门、伏吟、反吟不取；该宫空亡、击刑、临白虎、五不遇时也不取。评分底分
         40，吉星（天辅、天心、天任）、吉神（值符、太阴、六合、九天）各加 20，天盘、地盘为乙丙丁戊各加 10。以上规则由《开门、休门、生门出行诀》的
-        95 个实例反推（原文按置闰法排盘，可在下方“排盘设置”切换），为传统术数参考。
+        95 个实例反推，为传统术数参考。
       </p>
     </section>
   );

@@ -1,6 +1,7 @@
 """奇门出行诀（开门、休门、生门出行）：按阳盘找该门所落的宫，选吉时吉方，列吉格、评分，并给出静态/动态的开运做法。
 
-规则由《开门出行诀》《休门出行诀》《生门出行诀》的 95 个时辰实例（阳盘置闰法）反推，
+出行诀属阳盘置闰法，不随排盘设置的定局法。
+规则由《开门出行诀》《休门出行诀》《生门出行诀》的 95 个时辰实例反推，
 并用原文整天列出的 27 天（开门 13 天、休门 7 天、生门 7 天）里没列出的时辰核对过排除条件：
 
 - 门与宫：只取宫生门、门生宫或比和；门克宫（门迫）、宫克门、伏吟（落本宫）、反吟（落对宫）不取。
@@ -21,6 +22,7 @@ from .solar_time import true_solar_time
 from .yinpan import GAN, ZHI, Palace
 
 GateName = Literal["开", "休", "生"]
+METHOD: yangpan.Method = "zhirun"  # 出行诀属阳盘置闰法，不随排盘设置
 
 PALACES = {
     1: ("坎", "北方", "水"), 2: ("坤", "西南方", "土"), 3: ("震", "东方", "木"), 4: ("巽", "东南方", "木"),
@@ -320,7 +322,6 @@ class Day:
 
 @dataclass(frozen=True)
 class Plan:
-    method: yangpan.Method
     gate: str
     current: Hour
     days: list[Day]
@@ -338,9 +339,9 @@ def _clock(solar: datetime, place: dict) -> datetime:
     return clock.replace(second=0, microsecond=0)
 
 
-def plan(time: datetime, place: dict, method: yangpan.Method, days: int, gate: GateName = "开") -> Plan:
+def plan(time: datetime, place: dict, days: int, gate: GateName = "开") -> Plan:
     """time 所在时辰的结果，以及从 time 所在日起 days 天的十二时辰。"""
-    chart = yangpan.compute(time, method=method, **place)
+    chart = yangpan.compute(time, method=METHOD, **place)
     local = chart.solar_time.time if chart.solar_time else time
     first: date = local.date()
     out = []
@@ -350,12 +351,12 @@ def plan(time: datetime, place: dict, method: yangpan.Method, days: int, gate: G
         for k in range(12):
             # 每个时辰取正中：子时取当日 0 点（子初换日、零点换日都属当日），丑时 2 点……
             at = _clock(datetime(d.year, d.month, d.day) + timedelta(hours=2 * k), place)
-            hours.append(evaluate(yangpan.compute(at, method=method, **place), at, gate))
-        c = yangpan.compute(_clock(datetime(d.year, d.month, d.day, 12), place), method=method, **place)
+            hours.append(evaluate(yangpan.compute(at, method=METHOD, **place), at, gate))
+        c = yangpan.compute(_clock(datetime(d.year, d.month, d.day, 12), place), method=METHOD, **place)
         out.append(Day(
             date=d.isoformat(),
             lunar=c.lunar.text,
             pillars=f"{c.pillars.year}/{c.pillars.month}/{c.pillars.day}",
             hours=hours,
         ))
-    return Plan(method=method, gate=gate, current=evaluate(chart, time, gate), days=out)
+    return Plan(gate=gate, current=evaluate(chart, time, gate), days=out)

@@ -92,7 +92,7 @@ export function chartUrl(path: string, time: string, settings: Settings): string
     true_solar: String(settings.trueSolar),
   });
   if (settings.trueSolar) query.set("longitude", settings.longitude);
-  if (path === "/api/yangpan" || path === "/api/chuxing") query.set("method", settings.yangMethod);
+  if (path === "/api/yangpan") query.set("method", settings.yangMethod);
   return `${path}?${query}`;
 }
 
@@ -136,7 +136,6 @@ export type ChuxingHour = {
 };
 
 export type ChuxingPlan = {
-  method: Settings["yangMethod"];
   gate: ChuxingGate;
   current: ChuxingHour;
   days: { date: string; lunar: string; pillars: string; hours: ChuxingHour[] }[];

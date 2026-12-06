@@ -35,7 +35,7 @@ def test_only_published_hours_are_good(gate):
     listed = sorted(r.split()[0] for r in ROWS if r.split()[1] == gate and r[:10] in days)
     good = []
     for d in days:
-        p = chuxing.plan(datetime.fromisoformat(d), PLACE, "zhirun", 1, gate)
+        p = chuxing.plan(datetime.fromisoformat(d), PLACE, 1, gate)
         good += [h.time for day in p.days for h in day.hours if h.good]
     assert good == listed
 
@@ -78,7 +78,7 @@ def test_wu_bu_yu():
 
 def test_plan_covers_twelve_hours_with_true_solar_time():
     place = {"longitude": 87.6, "tz": "Asia/Shanghai", "day_start": 23}  # 乌鲁木齐，真太阳时慢两个多小时
-    p = chuxing.plan(datetime(2026, 9, 25, 12), place, "zhirun", 2)
+    p = chuxing.plan(datetime(2026, 9, 25, 12), place, 2)
     for day in p.days:
         assert [h.hour[1] for h in day.hours] == list("子丑寅卯辰巳午未申酉戌亥")
     assert p.days[0].hours[0].range == "23:00～01:00"
@@ -89,7 +89,7 @@ def test_endpoint(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     client = TestClient(api.app)
     res = client.get("/api/chuxing", params={
-        "time": "2026-10-01T17:30", "true_solar": False, "method": "zhirun", "days": 2,
+        "time": "2026-10-01T17:30", "true_solar": False, "method": "chaibu", "days": 2,  # 定局法参数不起作用
     })
     assert res.status_code == 200
     body = res.json()

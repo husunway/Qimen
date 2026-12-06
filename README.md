@@ -73,6 +73,8 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 
 每条记录在容器里存两个 blob，放在 `<登录邮箱>/` 下（本机不登录时在 `local/` 下）：`<id>.json` 供载入，`<id>.html` 是报告页。报告页由服务器以沙箱方式返回，页面里的脚本不会执行。没有配置存储时，“存入历史”按钮不出现，历史页提示未配置。
 
+**同步到 Google Drive**：用 Google 账号登录时，历史页有“一键同步到 Google Drive”按钮，把还没同步过的报告页逐条上传到用户自己 Drive 的 `Qimen History` 文件夹（第一次点会弹出 Google 授权窗口）。浏览器直接调用 Drive API，权限只要 `drive.file`，只能碰本站建的文件；已同步的按记录 id 识别，不会重复上传。需要在登录用的那个 Google Cloud 项目里：APIs & Services → Library 启用 **Google Drive API**，OAuth consent screen 的 Scopes 里加上 `.../auth/drive.file`。
+
 改分析规则只需改 skill 文件：`SKILL.md` 是规则和输出格式，`references/` 是用神类象和十干克应表。
 
 ## 阳盘

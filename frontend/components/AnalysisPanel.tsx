@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnalysisError, reportHtml, reportName, streamAnalysis, type Asker } from "@/lib/analysis";
 import { signedOut } from "@/lib/auth";
+import { authorize, DriveError, FOLDER_NAME, prepareDrive, syncToDrive, type SyncResult } from "@/lib/drive";
 import { deleteRecord, listRecords, loadRecord, RecordError, saveRecord, type HistoryEntry } from "@/lib/records";
 import type { Chart, Settings } from "@/lib/yinpan";
 import type { Auth } from "./AuthGate";
@@ -56,6 +57,14 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
 
   // 能进到这里就已经登录（或本机没配置登录）；历史记录按账号分开存，本机不登录时存在 local 下
   const canStore = auth.storage;
+  // 用 Google 登录的才能同步到 Google Drive
+  const driveClient = auth.user?.provider === "google" ? auth.providers.google : undefined;
+  const [drive, setDrive] = useState<
+    | { status: "running"; done: number; total: number | null }
+    | { status: "done"; result: SyncResult }
+    | { status: "error"; error: string }
+    | null
+  >(null);
   const expired = (e: unknown) => {
     if (e instanceof RecordError && e.status === 401) signedOut();
   };
@@ -149,6 +158,25 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
     if (shouldLoad) void openHistory();
   });
 
+  // 授权窗口要在点击时同步弹出，先把 Google 脚本加载好
+  const showDrive = tab === "history" && canStore && !!driveClient;
+  useEffect(() => {
+    if (showDrive) void prepareDrive();
+  }, [showDrive]);
+
+  async function syncDrive() {
+    if (!driveClient || history?.status !== "ready" || drive?.status === "running") return;
+    const entries = history.entries;
+    setDrive({ status: "running", done: 0, total: null });
+    try {
+      const access = await authorize(driveClient, auth.user?.email);
+      const result = await syncToDrive(access, entries, (done, total) => setDrive({ status: "running", done, total }));
+      setDrive({ status: "done", result });
+    } catch (e) {
+      setDrive({ status: "error", error: e instanceof DriveError ? e.message : "同步失败，请重试。" });
+    }
+  }
+
   async function load(entry: HistoryEntry) {
     try {
       const saved = await loadRecord(entry.id);
@@ -188,6 +216,31 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
         {canStore && (
           <>
             <p className="hint">你保存过的分析。点一条即可恢复当时的盘、问题和分析。</p>
+            {driveClient && history?.status === "ready" && history.entries.length > 0 && (
+              <div className="drive-sync">
+                <button type="button" onClick={syncDrive} disabled={drive?.status === "running"}>
+                  一键同步到 Google Drive
+                </button>
+                <span className="hint" role="status">
+                  {drive?.status === "running" &&
+                    (drive.total === null ? "正在连接 Google Drive……" : `正在上传 ${drive.done}/${drive.total}……`)}
+                  {drive?.status === "done" && (
+                    <>
+                      {drive.result.uploaded > 0
+                        ? `已上传 ${drive.result.uploaded} 条`
+                        : "没有新记录要上传"}
+                      {drive.result.already > 0 && `，${drive.result.already} 条之前已同步`}
+                      {" · "}
+                      <a href={drive.result.folderUrl} target="_blank" rel="noopener noreferrer">
+                        打开“{FOLDER_NAME}”文件夹
+                      </a>
+                    </>
+                  )}
+                  {!drive && `把报告页存进你 Google Drive 的“${FOLDER_NAME}”文件夹，已同步的不会重复上传。`}
+                </span>
+                {drive?.status === "error" && <p className="error" role="alert">{drive.error}</p>}
+              </div>
+            )}
             <History state={history ?? { status: "loading" }} onPick={load} onDelete={remove} onRefresh={openHistory} />
           </>
         )}

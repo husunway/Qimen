@@ -302,6 +302,9 @@ button.link { width: auto; min-height: 0; padding: 0; color: var(--accent); back
 .history li a { font-size: 13px; color: var(--accent); }
 .history-links { display: flex; gap: 14px; align-items: center; }
 .history li .history-links button { display: inline; padding: 0; font-size: 13px; }
+.drive-sync { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 8px 0 14px; }
+.drive-sync .error { flex-basis: 100%; margin: 0; }
+.drive-sync a { color: var(--accent); }
 
 @page {
   size: letter portrait;

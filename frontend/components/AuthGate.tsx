@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchConfig, fetchMe, SIGNED_OUT, type Providers, type User } from "@/lib/auth";
+import { preloadEngine, useOnline } from "@/lib/offline";
 import { AccountBar } from "./AccountBar";
 import { ChartApp } from "./ChartApp";
 import { Login } from "./Login";
@@ -21,6 +22,20 @@ type State =
   | { status: "error" }
   | { status: "ready"; providers: Providers; storage: boolean; user: User | null };
 
+/** 上次联网时的登录状态：断网打开时据此进入离线排盘（接口本身仍要会话 cookie，这里只决定显示什么） */
+const SNAPSHOT = "qimen.session";
+type Snapshot = { providers: Providers; storage: boolean; user: User | null };
+
+function lastSession(): Snapshot | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SNAPSHOT) ?? "null") as Snapshot | null;
+    const loginEnabled = s && Object.keys(s.providers).length > 0;
+    return s && (s.user || !loginEnabled) ? s : null;
+  } catch {
+    return null;
+  }
+}
+
 /** 整站只对登录的授权账号开放：没登录只显示登录页 */
 export function AuthGate() {
   const [state, setState] = useState<State>({ status: "loading" });
@@ -30,7 +45,11 @@ export function AuthGate() {
     localStorage.removeItem("qimen.google"); // 旧版把 Google 令牌存在这里
     Promise.all([fetchConfig(), fetchMe()])
       .then(([config, user]) => !cancelled && setState({ status: "ready", ...config, user }))
-      .catch(() => !cancelled && setState({ status: "error" }));
+      .catch(() => {
+        if (cancelled) return;
+        const last = lastSession();
+        setState(last ? { status: "ready", ...last } : { status: "error" });
+      });
     return () => {
       cancelled = true;
     };
@@ -43,12 +62,22 @@ export function AuthGate() {
     return () => window.removeEventListener(SIGNED_OUT, out);
   }, []);
 
+  // 记下登录状态供断网时使用；登录后顺便把离线排盘引擎下载缓存
+  useEffect(() => {
+    if (state.status !== "ready") return;
+    const { providers, storage, user } = state;
+    localStorage.setItem(SNAPSHOT, JSON.stringify({ providers, storage, user }));
+    if (user || Object.keys(providers).length === 0) preloadEngine();
+  }, [state]);
+
+  const online = useOnline();
+
   if (state.status === "loading") return <h1>奇门遁甲</h1>;
   if (state.status === "error") {
     return (
       <>
         <h1>奇门遁甲</h1>
-        <p className="error" role="alert">无法连接服务器，请稍后刷新重试。</p>
+        <p className="error" role="alert">无法连接服务器，请稍后刷新重试。首次使用需联网登录，之后断网也能排盘。</p>
       </>
     );
   }
@@ -74,7 +103,12 @@ export function AuthGate() {
         <h1>奇门遁甲</h1>
         {state.user && <Login providers={state.providers} user={state.user} onChange={setUser} />}
       </header>
-      {state.user && <AccountBar />}
+      {!online && (
+        <p className="offline-bar" role="status">
+          离线模式：阴盘、阳盘、出行诀在本机计算，结果与联网时相同；化解、AI 分析、历史记录需要联网。
+        </p>
+      )}
+      {state.user && online && <AccountBar />}
       <ChartApp auth={auth} />
     </>
   );

@@ -22,6 +22,13 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 
 测试：`cd backend; .venv\Scripts\python -m pytest`
 
+离线排盘（`frontend/lib/engine.ts`）与后端逐字段核对：
+
+```powershell
+cd backend; .venv\Scripts\python scripts\engine_fixtures.py ..\frontend\tests\engine-fixtures.json; cd ..
+cd frontend; npm run test:engine; cd ..
+```
+
 ## 部署到 Vercel
 
 前后端在同一个 Vercel 项目里部署，由根目录的 `vercel.json` 定义（[Vercel Services](https://vercel.com/docs/services)）：`/api/*` 交给 `backend`，其余交给 `frontend`。项目设置：
@@ -115,6 +122,14 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 出行诀属阳盘置闰法，固定用置闰法排盘，不随“排盘设置”里的阳盘定局法；接口也不接受 `method` 参数。
 
 “出行”页底部的“吉格科普”逐条解释每个吉格：本站怎么判定、古籍原文（《烟波钓叟歌》《遁甲演义》四库本、《奇门法窍》，附维基文库或 ctext 链接）、白话，并标明与古籍一致、出行诀用法不同，还是古籍中未找到（日照门闾、月映当门、三奇升殿这三类名称没有找到古籍出处，页面上如实写明）。
+
+## 手机使用
+
+- **安装到主屏幕（PWA）**：手机浏览器打开网站，iPhone 用 Safari“分享 → 添加到主屏幕”，Android 用 Chrome“安装应用”。之后像 App 一样全屏打开（`app/manifest.ts`、`public/sw.js`）。
+- **离线排盘**：登录过一次后，断网也能打开，阴盘、阳盘、出行诀改在手机上计算（`lib/engine.ts`，由 lunar-javascript 移植后端引擎，结果与后端相同，见上面的核对测试）。化解、AI 分析、历史记录、订阅用量仍需联网。Service Worker 只在正式部署（`next build`）时注册，`/api/*` 不缓存。
+- **定位**：地点旁的“📍 定位”用手机 GPS 取经度（真太阳时）和手机当前时区。
+- **指南针**：出行诀每个吉时都有一个罗盘，红色箭头指向吉方；点“开启指南针”后随手机转动并提示向左或向右转多少度（iPhone 会请求方向传感器权限）。没有磁力计的设备只显示上北下南的静态罗盘。
+- **吉时提醒**：每个吉时可“加入日历”（下载 .ics，带提前 0～60 分钟的提醒），或一次把之后几天的全部吉时加入日历；也可直接打开 Google 日历。提醒由手机日历准时发出，不需要开着本应用、不需要联网。没有做服务器推送：Vercel 免费版的定时任务一天只能跑一次，做不到按时辰推送，iPhone 也只有安装到主屏幕的网页才能收推送。
 
 ## 学习
 

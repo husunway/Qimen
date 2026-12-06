@@ -6,10 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:engine": "node --test tests/engine.test.ts"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.31.0",
+    "lunar-javascript": "^1.7.8",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

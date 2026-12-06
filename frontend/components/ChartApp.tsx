@@ -196,6 +196,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
           plan={chuxing.data}
           gate={gate}
           onGate={setGate}
+          tz={settings.tz}
           onPick={(t) => {
             setTime(t);
             scrollTo({ top: 0 });

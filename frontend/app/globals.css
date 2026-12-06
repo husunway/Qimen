@@ -409,3 +409,21 @@ details p { font-size: 13px; color: var(--muted); }
 .cx-seal { margin: 4px 0; padding: 6px 10px; color: #fff; background: var(--accent); border-radius: 6px; font-size: 14px; }
 .cx-seal b { letter-spacing: 0.15em; }
 .cx-card .link { margin-top: 6px; }
+
+/* 离线模式提示 */
+.offline-bar { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; font-size: 13px; background: color-mix(in srgb, var(--accent, #a5301f) 12%, transparent); }
+
+/* 出行诀指南针 */
+.compass { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0 12px; }
+.compass svg { width: 180px; height: 180px; flex: none; }
+.compass-text { flex: 1 1 200px; min-width: 0; }
+.compass-text p { margin: 0 0 6px; }
+.compass-ring { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
+.compass-tick { stroke: var(--line); stroke-width: 2; }
+.compass-label { font-size: 12px; fill: var(--muted); text-anchor: middle; dominant-baseline: central; }
+.compass-label.target { fill: var(--accent); font-weight: 700; }
+.compass-arrow { fill: var(--accent); }
+.compass-front { fill: var(--ink); }
+.compass-hub { fill: var(--ink); }
+.cx-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; }
+.cx-remind select { width: auto; }

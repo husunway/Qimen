@@ -1,4 +1,5 @@
 import { signedOut } from "./auth";
+import { canComputeOffline, computeOffline } from "./offline";
 // 与 backend/qimen 中 yinpan.py、yangpan.py、remedies.py 的数据类一一对应
 
 export type Palace = {
@@ -97,7 +98,16 @@ export function chartUrl(path: string, time: string, settings: Settings): string
 }
 
 export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
-  const res = await fetch(url, { signal });
+  // 断网时排盘改在本机算（结果与后端相同）；其余接口照常报网络错误
+  const local = canComputeOffline(url);
+  if (local && !navigator.onLine) return (await computeOffline(url)) as T;
+  let res: Response;
+  try {
+    res = await fetch(url, { signal });
+  } catch (e) {
+    if (local && !signal.aborted && e instanceof TypeError) return (await computeOffline(url)) as T;
+    throw e;
+  }
   if (res.status === 401) {
     signedOut();
     throw new Error("登录已过期，请重新登录。");

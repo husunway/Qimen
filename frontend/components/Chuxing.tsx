@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { downloadIcs, googleCalendarUrl, hourSpan } from "@/lib/calendar";
+import { Compass } from "./Compass";
 import { JigeGuide, JIGE_ANCHOR, showJige } from "./JigeGuide";
 import { CHUXING_GATES, type ChuxingGate, type ChuxingHour, type ChuxingPlan } from "@/lib/yinpan";
 
@@ -27,10 +30,27 @@ function Head({ h }: { h: ChuxingHour }) {
   );
 }
 
-function Detail({ h }: { h: ChuxingHour }) {
+const REMIND_CHOICES = [0, 10, 15, 30, 60];
+
+/** 提醒设置：提前几分钟，各卡片共用 */
+type Remind = { tz: string; minutes: number };
+
+function Detail({ h, remind }: { h: ChuxingHour; remind: Remind }) {
   return (
     <div className="cx-detail">
       <p className="cx-hint">{h.hint}</p>
+      <Compass palace={h.palace} direction={h.direction} />
+      <p className="cx-remind">
+        <button
+          type="button"
+          onClick={() => downloadIcs([h], remind.tz, remind.minutes, `吉时-${h.time.slice(0, 10)}-${h.hour}`)}
+        >
+          📅 加入日历（{remind.minutes ? `提前 ${remind.minutes} 分钟提醒` : "开始时提醒"}）
+        </button>
+        <a href={googleCalendarUrl(h, remind.tz)} target="_blank" rel="noopener noreferrer">
+          加到 Google 日历
+        </a>
+      </p>
       <p className="hint">
         {h.gate}门落{h.gua}宫 · {h.star} · {h.god} · 天盘{h.stems[0]}、地盘{h.stems[1]}
       </p>
@@ -77,14 +97,25 @@ export function Chuxing({
   gate,
   onGate,
   onPick,
+  tz,
 }: {
   plan: ChuxingPlan;
   gate: ChuxingGate;
   onGate: (gate: ChuxingGate) => void;
   onPick: (time: string) => void;
+  /** 钟表时间所在时区，用于日历提醒 */
+  tz: string;
 }) {
   const { current } = plan;
-  const upcoming = plan.days.flatMap((d) => d.hours).find((h) => h.good && h.time > current.time);
+  const all = plan.days.flatMap((d) => d.hours);
+  const upcoming = all.find((h) => h.good && h.time > current.time);
+  // 当前时辰的 time 是起局时间而非时辰正中；日历按一览里同一时辰的正中算起止
+  const currentForCalendar = { ...current, time: all.find((h) => h.hour === current.hour)?.time ?? current.time };
+  const [minutes, setMinutes] = useState(15);
+  const remind: Remind = { tz, minutes };
+  // 还没过去的吉时（时辰结束前都算）
+  const [now] = useState(() => Date.now());
+  const future = all.filter((h) => h.good && hourSpan(h, tz).end > now);
 
   return (
     <section className="chuxing" aria-label="奇门出行诀">
@@ -109,7 +140,7 @@ export function Chuxing({
           <Head h={current} />
         </header>
         {current.good ? (
-          <Detail h={current} />
+          <Detail h={currentForCalendar} remind={remind} />
         ) : (
           <div className="cx-detail">
             <p>此时辰不宜用{plan.gate}门出行：{current.reasons.join("；")}。</p>
@@ -127,6 +158,28 @@ export function Chuxing({
       </article>
 
       <h2>吉时一览</h2>
+      <div className="cx-remind">
+        <label className="field">
+          日历提醒
+          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+            {REMIND_CHOICES.map((m) => (
+              <option key={m} value={m}>
+                {m ? `提前 ${m} 分钟` : "时辰开始时"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={future.length === 0}
+          onClick={() => downloadIcs(future, tz, minutes, `${plan.gate}门吉时`)}
+        >
+          📅 以下 {future.length} 个吉时全部加入日历
+        </button>
+      </div>
+      <p className="hint">
+        下载的日历文件在手机上打开即可加入系统日历，到时由日历准时通知，不需要开着本应用、也不需要联网。
+      </p>
       {plan.days.map((day) => {
         const good = day.hours.filter((h) => h.good);
         return (
@@ -143,7 +196,7 @@ export function Chuxing({
                     <span className="cx-tags">{h.patterns.map((p) => p.name).join(" · ")}</span>
                   )}
                 </summary>
-                <Detail h={h} />
+                <Detail h={h} remind={remind} />
                 <button type="button" className="link" onClick={() => onPick(h.time)}>
                   以这个时辰起局
                 </button>

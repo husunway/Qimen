@@ -25,17 +25,23 @@ export function PlaceFields({ settings, onChange }: Props) {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false);
+        // 手机 GPS 定位：经度用于真太阳时，时区取手机当前时区；打开真太阳时
         onChange({
           city: "",
           longitude: coords.longitude.toFixed(2),
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          trueSolar: true,
         });
       },
-      () => {
+      (err) => {
         setLocating(false);
-        setLocateError("无法取得位置，请允许定位或手动填写经度。");
+        setLocateError(
+          err.code === err.PERMISSION_DENIED
+            ? "没有定位权限：请在浏览器或系统设置里允许本站使用位置，或手动选择城市。"
+            : "暂时无法取得位置，请稍后重试或手动选择城市。",
+        );
       },
-      { timeout: 10_000 },
+      { timeout: 15_000, maximumAge: 10 * 60_000 },
     );
   }
 
@@ -81,12 +87,12 @@ export function PlaceFields({ settings, onChange }: Props) {
               ))}
             </select>
           </label>
-          <button type="button" onClick={locate} disabled={locating}>
-            {locating ? "定位中…" : "使用我的位置"}
-          </button>
-          {locateError && <p className="error" role="alert">{locateError}</p>}
         </>
       )}
+      <button type="button" className="locate" onClick={locate} disabled={locating}>
+        {locating ? "定位中…" : "📍 定位"}
+      </button>
+      {locateError && <p className="error" role="alert">{locateError}</p>}
     </div>
   );
 }

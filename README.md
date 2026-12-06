@@ -46,13 +46,13 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 | `APPLE_CLIENT_ID` | Apple 登录的 Services ID（如 `com.example.qimen.web`） |
 | `MICROSOFT_CLIENT_ID` | Microsoft 登录的 Application (client) ID |
 | `SESSION_SECRET` | 签登录会话 cookie 的随机串，至少 32 个字符（可用 `openssl rand -hex 32` 生成）。Vercel 上必填；改了它所有人要重新登录 |
-| `ALLOWED_EMAILS` | 允许使用本站的邮箱，逗号分隔，不分大小写；不填默认 `husunwayinc@gmail.com`。三种登录方式都按邮箱比对 |
+| `ALLOWED_EMAILS` | 允许使用本站的邮箱，逗号分隔，不分大小写。三种登录方式都按邮箱比对。管理员 `husunwayinc@gmail.com` 总能登录；也可以在管理页面添加账号（见“订阅与管理”） |
 
 ### 登录
 
 整个网站只对登录的授权账号开放：没登录只看到登录页，排盘、化解、AI 分析、历史的接口也都要登录（只有 `/api/auth/*` 不用）。三个 `*_CLIENT_ID` 设了哪个，页面上就出现哪个登录按钮；部署在 Vercel 上时一个都不设就拒绝服务，本机开发一个都不设则不要求登录。
 
-登录时浏览器用各家的弹窗拿到 ID token，后端核验签名、受众、签发方、邮箱已验证并在允许名单里，然后发一个 30 天的会话 cookie（HttpOnly，只发往 `/api`）。页面上不保存任何令牌。Microsoft 只认个人账号（outlook.com、hotmail.com 等）和已验证域名的工作账号的邮箱；Apple 用户若选“隐藏邮件地址”，拿到的是 `@privaterelay.appleid.com` 转发地址，要把它也加进 `ALLOWED_EMAILS`。
+登录时浏览器用各家的弹窗拿到 ID token，后端核验签名、受众、签发方、邮箱已验证并在允许名单里，然后发一个 30 天的会话 cookie（HttpOnly，只发往 `/api`）。页面上不保存任何令牌。Microsoft 只认个人账号（outlook.com、hotmail.com 等）和已验证域名的工作账号的邮箱；Apple 用户若选“隐藏邮件地址”，拿到的是 `@privaterelay.appleid.com` 转发地址，要把它也加进 `ALLOWED_EMAILS` 或在管理页面添加。
 
 - **Google**：Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID，类型选 Web application，Authorized JavaScript origins 填 `https://qimen-ruby.vercel.app`、`http://localhost:3000` 和 `http://localhost`，不需要 redirect URI 和 client secret。
 - **Microsoft**：Azure 门户 → Microsoft Entra ID → App registrations → New registration，Supported account types 选“任何组织目录中的帐户和个人 Microsoft 帐户”，Redirect URI 平台选 **Single-page application (SPA)**，填 `https://qimen-ruby.vercel.app/auth/microsoft`；建好后在 Authentication 里再加 `http://localhost:3000/auth/microsoft`。不需要 client secret。把 Overview 里的 Application (client) ID 填进 `MICROSOFT_CLIENT_ID`。
@@ -76,6 +76,22 @@ powershell -ExecutionPolicy Bypass -File dev.ps1
 **同步到 Google Drive**：用 Google 账号登录时，历史页有“一键同步到 Google Drive”按钮，把还没同步过的报告页逐条上传到用户自己 Drive 的 `Qimen History` 文件夹（第一次点会弹出 Google 授权窗口）。浏览器直接调用 Drive API，权限只要 `drive.file`，只能碰本站建的文件；已同步的按记录 id 识别，不会重复上传。需要在登录用的那个 Google Cloud 项目里：APIs & Services → Library 启用 **Google Drive API**，OAuth consent screen 的 Scopes 里加上 `.../auth/drive.file`。
 
 改分析规则只需改 skill 文件：`SKILL.md` 是规则和输出格式，`references/` 是用神类象和十干克应表。
+
+## 订阅与管理
+
+三种订阅，功能都一样，只差额度：
+
+| 订阅 | 每月 AI 分析 | 最多存的记录 |
+| --- | --- | --- |
+| 免费版 | 3 次 | 3 条 |
+| 标准版 | 30 次 | 30 条 |
+| 高级版 | 300 次 | 300 条 |
+
+- 能登录的人：`ALLOWED_EMAILS` 里的邮箱、管理员在管理页面添加的账号、管理员本人。名单里的人第一次登录时自动是免费版。
+- 页头下方显示当前订阅、本月 AI 用量和已存记录数。AI 次数按北京时间自然月计，每月 1 日清零；分析出错、超时或中途停止的不计。用完后再请求直接返回 429，不调用 AI。存满后不能再存，删掉旧的可以再存；降级后超出上限的旧记录保留。
+- 管理页面 `/admin` 只有 `husunwayinc@gmail.com` 能进（服务器同样只认这个邮箱）：可以添加账号（等于加进登录名单）、改订阅、写备注、删除账号。管理员本人不受额度限制。
+- 账户存在历史记录同一个 Azure 容器的 `_accounts/<邮箱>.json`，所以要先配置好存储；扣次数时用 ETag 防止并发请求互相覆盖。
+- 目前没有接入在线支付：收费后由管理员在管理页面手动升级。
 
 ## 阳盘
 

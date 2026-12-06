@@ -1,0 +1,68 @@
+/**
+ * 订阅与用量：/api/account 给当前账号；/api/admin/* 只有管理员能用。
+ * AI 分析结束、存或删记录后广播 ACCOUNT_CHANGED，用量显示随之刷新。
+ */
+
+export type PlanId = "free" | "standard" | "premium";
+export type Plan = { name: string; ai: number; records: number };
+
+export type AccountStatus = {
+  email: string | null;
+  plan: PlanId | "admin" | "local";
+  plan_name: string;
+  ai_limit: number | null; // null 为不限
+  ai_used: number;
+  records_limit: number | null;
+  records_used: number;
+  admin: boolean;
+  plans: Record<PlanId, Plan>;
+};
+
+export type AccountRow = {
+  email: string;
+  plan: PlanId;
+  ai_used: number;
+  records: number;
+  created: string;
+  note: string;
+  from_env: boolean; // 在环境变量 ALLOWED_EMAILS 名单里
+};
+
+export const ACCOUNT_CHANGED = "qimen:account-changed";
+export const accountChanged = () => window.dispatchEvent(new Event(ACCOUNT_CHANGED));
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, init);
+  } catch {
+    throw new Error("网络连接失败，请重试。");
+  }
+  if (!res.ok) {
+    let message = "账户服务出错，请稍后再试。";
+    try {
+      const detail = (await res.json()).detail;
+      if (typeof detail === "string") message = detail;
+    } catch {
+      // 非 JSON 响应
+    }
+    if (res.status === 401) message = "登录已过期，请重新登录。";
+    if (res.status === 422 && path.startsWith("/api/admin/accounts/")) message = "邮箱或订阅无效，请检查。";
+    throw new Error(message);
+  }
+  return res.json();
+}
+
+export const fetchAccount = () => call<AccountStatus>("/api/account");
+
+export const listAccounts = () => call<{ accounts: AccountRow[]; plans: Record<PlanId, Plan> }>("/api/admin/accounts");
+
+export const setPlan = (email: string, plan: PlanId, note?: string) =>
+  call<{ ok: true }>(`/api/admin/accounts/${encodeURIComponent(email)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(note === undefined ? { plan } : { plan, note }),
+  });
+
+export const removeAccount = (email: string) =>
+  call<{ ok: true }>(`/api/admin/accounts/${encodeURIComponent(email)}`, { method: "DELETE" });

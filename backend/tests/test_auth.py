@@ -110,7 +110,8 @@ def test_unconfigured_provider_and_bad_input(client, monkeypatch):
 def test_case_insensitive_allow_list(client, monkeypatch):
     monkeypatch.setenv("ALLOWED_EMAILS", "a@x.com, B@X.com")
     assert sign_in(client, "google", id_token("google", email="b@x.COM")).status_code == 200
-    assert sign_in(client, "google", id_token("google")).status_code == 403
+    assert sign_in(client, "google", id_token("google", email="c@x.com")).status_code == 403
+    assert sign_in(client, "google", id_token("google")).status_code == 200  # 管理员总能登录
 
 
 def test_session_cookie_checks(client, monkeypatch):
@@ -124,9 +125,13 @@ def test_session_cookie_checks(client, monkeypatch):
     assert me(session_cookie(user, exp=int(time.time()) - 1)) is None  # 过期
     assert me(session_cookie(user, iss="other")) is None
     assert me(session_cookie(user, provider="facebook")) is None
-    # 从允许名单删掉即失效
+    # 从允许名单删掉即失效（管理员除外）
+    member = auth.User("member@x.com", "google")
+    monkeypatch.setenv("ALLOWED_EMAILS", "member@x.com")
+    assert me(session_cookie(member))["email"] == "member@x.com"
     monkeypatch.setenv("ALLOWED_EMAILS", "someone@else.com")
-    assert me(session_cookie(user)) is None
+    assert me(session_cookie(member)) is None
+    assert me(session_cookie(user)) is not None
 
 
 def test_session_secret_required_on_vercel(client, monkeypatch):

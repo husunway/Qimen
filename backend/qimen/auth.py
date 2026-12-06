@@ -1,9 +1,9 @@
 """登录：浏览器用 Google、Apple 或 Microsoft 登录拿到 ID token，这里核验后发本站自己的会话 cookie。
 
 - 三家的 ID token 都是 RS256 签名的 JWT，用各自公开的 JWKS 核验签名、签发方、受众和有效期。
-- 只有 ALLOWED_EMAILS 里、且邮箱经过该平台验证的账号才能登录。
+- 只有名单里（ALLOWED_EMAILS、管理员加的账户、管理员本人，见 accounts.allowed）、且邮箱经过该平台验证的账号才能登录。
 - 登录后发 HttpOnly cookie（本站签名，30 天），之后的请求只认这个 cookie；
-  从 ALLOWED_EMAILS 删掉某个邮箱，或更换 SESSION_SECRET，已发出的会话随即失效。
+  从名单删掉某个邮箱（最多一分钟后生效），或更换 SESSION_SECRET，已发出的会话随即失效。
 """
 
 import os
@@ -17,9 +17,10 @@ from typing import Annotated, Literal
 import jwt
 from fastapi import Cookie, HTTPException, Response
 
+from . import accounts
+
 Provider = Literal["google", "apple", "microsoft"]
 
-DEFAULT_ALLOWED = "husunwayinc@gmail.com"
 COOKIE = "qimen_session"
 SESSION_DAYS = 30
 SESSION_ISSUER = "qimen"
@@ -63,11 +64,6 @@ def client_ids() -> dict[str, str]:
         if value:
             out[name] = value
     return out
-
-
-def allowed_emails() -> set[str]:
-    raw = os.environ.get("ALLOWED_EMAILS") or DEFAULT_ALLOWED
-    return {e.strip().lower() for e in raw.split(",") if e.strip()}
 
 
 _dev_secret = secrets.token_urlsafe(32)
@@ -127,7 +123,7 @@ def verify_id_token(provider: str, token: str) -> User:
 
     if not email or not verified:
         raise HTTPException(403, "这个账号的邮箱没有经过验证，无法用来登录")
-    if email not in allowed_emails():
+    if not accounts.allowed(email):
         raise HTTPException(403, f"{email} 没有使用权限")
     return User(email, provider)  # type: ignore[arg-type]
 
@@ -160,7 +156,7 @@ def read_session(token: str | None) -> User | None:
     except jwt.PyJWTError:
         return None
     email, provider = claims["sub"], claims.get("provider")
-    if email not in allowed_emails() or provider not in PROVIDERS:
+    if provider not in PROVIDERS or not accounts.allowed(email):
         return None
     return User(email, provider)
 

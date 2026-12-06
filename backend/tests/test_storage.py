@@ -3,7 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 from azure.core.exceptions import (
-    ClientAuthenticationError, ResourceExistsError, ResourceNotFoundError, ServiceRequestError,
+    ClientAuthenticationError, ResourceExistsError, ResourceModifiedError, ResourceNotFoundError,
+    ServiceRequestError,
 )
 from fastapi.testclient import TestClient
 
@@ -29,6 +30,7 @@ class FakeContainer:
         self.exists = False
         self.blobs: dict[str, tuple[bytes, dict, str]] = {}
         self.error: Exception | None = None
+        self.etags: dict[str, str] = {}
 
     def _check(self):
         if self.error:
@@ -41,18 +43,22 @@ class FakeContainer:
             raise ResourceExistsError("ContainerAlreadyExists")
         self.exists = True
 
-    def upload_blob(self, name, data, overwrite=False, metadata=None, content_settings=None):
+    def upload_blob(self, name, data, overwrite=False, metadata=None, content_settings=None,
+                    etag=None, match_condition=None):
         self._check()
         if name in self.blobs and not overwrite:
             raise ResourceExistsError("BlobAlreadyExists")
+        if match_condition is not None and self.etags.get(name) != etag:
+            raise ResourceModifiedError("ConditionNotMet")
         assert all(v.isascii() for v in (metadata or {}).values())
         self.blobs[name] = (data, metadata or {}, content_settings.content_type)
+        self.etags[name] = f"e{len(self.etags)}-{data.__hash__()}"
 
     def list_blobs(self, name_starts_with=None, include=None):
         self._check()
         now = datetime.now(timezone.utc)
         return [
-            SimpleNamespace(name=n, metadata=m if "metadata" in include else None, creation_time=now, last_modified=now)
+            SimpleNamespace(name=n, metadata=m if include and "metadata" in include else None, creation_time=now, last_modified=now)
             for n, (_, m, _) in self.blobs.items() if n.startswith(name_starts_with)
         ]
 
@@ -60,7 +66,7 @@ class FakeContainer:
         self._check()
         if name not in self.blobs:
             raise ResourceNotFoundError("BlobNotFound")
-        return SimpleNamespace(readall=lambda: self.blobs[name][0])
+        return SimpleNamespace(readall=lambda: self.blobs[name][0], properties=SimpleNamespace(etag=self.etags.get(name)))
 
     def delete_blob(self, name):
         self._check()

@@ -52,6 +52,22 @@ main {
 h1 { font: 700 24px/1.2 var(--serif); }
 .site-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .site-head .signed-in { font-size: 13px; color: var(--muted); }
+.account-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.plan-badge { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); }
+.plan-badge[data-plan="standard"], .plan-badge[data-plan="premium"], .plan-badge[data-plan="admin"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.admin .plan-list { padding-left: 1.2em; }
+.admin-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-add input[type=email] { flex: 2 1 220px; }
+.admin-add input:not([type=email]) { flex: 1 1 160px; }
+.admin-add select, .admin-add button { flex: 0 0 auto; width: auto; }
+.admin h2 { margin: 20px 0 8px; }
+.admin-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; background: var(--surface); }
+.admin-table th, .admin-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.admin-table td:first-child { overflow-wrap: anywhere; }
+.admin-table select { width: auto; min-width: 0; }
+.admin-table input { width: 9em; min-width: 0; }
+.admin-table .over { color: var(--accent); font-weight: 700; }
+.admin-table tr[aria-busy=true] { opacity: 0.5; }
 .gate { padding: 24px 0; }
 
 /* 输入 */

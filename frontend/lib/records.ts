@@ -3,6 +3,7 @@
  * 登录会话在 cookie 里，浏览器自动带上；每个账号只看得到自己的记录。
  */
 
+import { accountChanged } from "./account";
 import type { Asker } from "./analysis";
 import type { Chart, Settings } from "./yinpan";
 
@@ -61,6 +62,7 @@ export async function saveRecord(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...report, html, title }),
   });
+  accountChanged();
   return (await res.json()).id;
 }
 
@@ -78,4 +80,5 @@ export async function loadRecord(id: string): Promise<SavedReport> {
 
 export async function deleteRecord(id: string): Promise<void> {
   await call(`/${encodeURIComponent(id)}`, { method: "DELETE" });
+  accountChanged();
 }

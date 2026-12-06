@@ -1,3 +1,4 @@
+import { accountChanged } from "./account";
 import type { Settings } from "./yinpan";
 
 export type Asker = {
@@ -29,7 +30,7 @@ async function errorMessage(res: Response): Promise<string> {
     // 非 JSON 响应
   }
   if (res.status === 401) return "登录已过期，请重新登录。";
-  if (res.status === 403) return "这个 Google 账号没有使用 AI 分析的权限，请退出后换授权的账号。";
+  if (res.status === 403) return detail || "这个账号没有使用 AI 分析的权限，请退出后换授权的账号。";
   if (res.status === 422) return "输入有误，请检查问题、出生年和起局时间。";
   return detail || "AI 分析服务暂时不可用，请稍后再试。";
 }
@@ -66,13 +67,17 @@ export async function* streamAnalysis(
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += value;
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) if (line.trim()) yield JSON.parse(line) as AnalysisEvent;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) if (line.trim()) yield JSON.parse(line) as AnalysisEvent;
+    }
+  } finally {
+    accountChanged(); // 本月 AI 用量变了（出错、中途停止的服务器会退回）
   }
 }
 

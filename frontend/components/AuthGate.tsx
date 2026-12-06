@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchConfig, fetchMe, SIGNED_OUT, type Providers, type User } from "@/lib/auth";
+import { AccountBar } from "./AccountBar";
 import { ChartApp } from "./ChartApp";
 import { Login } from "./Login";
 
@@ -73,6 +74,7 @@ export function AuthGate() {
         <h1>奇门遁甲</h1>
         {state.user && <Login providers={state.providers} user={state.user} onChange={setUser} />}
       </header>
+      {state.user && <AccountBar />}
       <ChartApp auth={auth} />
     </>
   );

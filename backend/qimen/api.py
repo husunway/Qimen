@@ -4,10 +4,11 @@ from typing import Annotated, Literal
 from zoneinfo import available_timezones
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Path, Query, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
-from . import auth
+from . import accounts, auth
 from .analysis import build_prompt, make_backend, stream_analysis
 from . import chuxing, remedies, storage, yangpan
 from .facts import describe
@@ -117,6 +118,7 @@ class SignIn(BaseModel):
 def sign_in(body: SignIn, response: Response) -> dict:
     """用第三方 ID token 换本站会话 cookie。同步函数，取公钥的网络请求在线程池里跑。"""
     user = auth.verify_id_token(body.provider, body.id_token)
+    accounts.ensure(user.email)
     auth.issue_session(response, user)
     log.info("signed in %s via %s", user.email, user.provider)
     return {"email": user.email, "provider": user.provider}
@@ -156,8 +158,20 @@ async def analysis(
         request.chart.chart(), request.chart.time, request.birth_year, request.other_birth_year
     )
     prompt = build_prompt(facts, request.question, request.gender, request.birth_year is not None)
+    await run_in_threadpool(accounts.consume_ai, user)  # 本月次数用完时 429，不调用 AI
+
+    async def counted():
+        finished = False
+        try:
+            async for line in stream_analysis(backend, prompt):
+                finished = finished or '"type": "done"' in line
+                yield line
+        finally:
+            if not finished:  # 出错、超时或用户中途停止：这次不算
+                await run_in_threadpool(accounts.refund_ai, user)
+
     return StreamingResponse(
-        stream_analysis(backend, prompt),
+        counted(),
         media_type="application/x-ndjson",
         # no-transform 防止中间代理压缩缓冲，保证逐字到达
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
@@ -182,6 +196,7 @@ class SaveRecord(BaseModel):
 
 @app.post("/api/records")
 def save_record(body: SaveRecord, user: UserEmail) -> dict:
+    accounts.check_records(user)
     record = body.model_dump(exclude={"html", "title"})
     return storage.save(user, record, body.html, body.title)
 
@@ -208,4 +223,46 @@ def record_html(record_id: RecordId, user: UserEmail) -> HTMLResponse:
 @app.delete("/api/records/{record_id}")
 def delete_record(record_id: RecordId, user: UserEmail) -> dict:
     storage.delete(user, record_id)
+    return {"ok": True}
+
+
+# ---- 订阅与管理员 ----
+
+@app.get("/api/account")
+def account(user: UserEmail) -> accounts.Status:
+    """当前账号的订阅、本月 AI 用量、已存记录数。"""
+    return accounts.status(user)
+
+
+def require_admin(user: UserEmail) -> str:
+    if not accounts.is_admin(user):
+        raise HTTPException(403, "只有管理员可以进入")
+    return user
+
+
+Email = Annotated[str, Path(pattern=r"^[^@\s/]+@[^@\s/]+\.[^@\s/]+$", max_length=254)]
+
+
+class AccountUpdate(BaseModel):
+    plan: accounts.PlanId
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+
+
+@app.get("/api/admin/accounts", dependencies=[Depends(require_admin)])
+def admin_accounts() -> dict:
+    storage.container()  # 存储没配置时直接 503
+    return {"accounts": accounts.list_accounts(), "plans": accounts.PLANS}
+
+
+@app.put("/api/admin/accounts/{email}", dependencies=[Depends(require_admin)])
+def admin_set_plan(email: Email, body: AccountUpdate) -> dict:
+    """设置订阅；账户不存在就新建，也就是把这个邮箱加进登录名单。"""
+    accounts.set_plan(email.lower(), body.plan, body.note)
+    return {"ok": True}
+
+
+@app.delete("/api/admin/accounts/{email}", dependencies=[Depends(require_admin)])
+def admin_remove(email: Email) -> dict:
+    """删除账户：不在 ALLOWED_EMAILS 里的就不能再登录；历史记录保留。"""
+    accounts.remove(email.lower())
     return {"ok": True}

@@ -8,6 +8,7 @@ id 形如 20261205T130102Z-1a2b3c4d，按名字倒序即最新在前。
 """
 
 import json
+import logging
 import os
 import re
 import secrets
@@ -24,6 +25,11 @@ DEFAULT_CONTAINER = "qimen"
 LOCAL_OWNER = "local"
 ID_PATTERN = r"^\d{8}T\d{6}Z-[0-9a-f]{8}$"
 QUESTION_IN_METADATA = 200  # blob 元数据总共只能 8 KB，列表里显示的问题截短
+log = logging.getLogger(__name__)
+ACCOUNT_NAME = re.compile(r"[a-z0-9]{3,24}")
+
+# Azure SDK 在 INFO 级别会把每个请求的网址和请求头写进日志，配置填错时连密钥都会写进去
+logging.getLogger("azure").setLevel(logging.WARNING)
 
 
 def configured() -> bool:
@@ -36,12 +42,25 @@ def configured() -> bool:
 def container() -> ContainerClient:
     """测试里换成内存里的假容器。"""
     name = os.environ.get("AZURE_STORAGE_CONTAINER") or DEFAULT_CONTAINER
-    if conn := os.environ.get("AZURE_STORAGE_CONNECTION_STRING"):
-        return ContainerClient.from_connection_string(conn, name)
-    account, key = os.environ.get("AZURE_STORAGE_ACCOUNT"), os.environ.get("AZURE_STORAGE_KEY")
+    account = (os.environ.get("AZURE_STORAGE_ACCOUNT") or "").strip()
+    key = (os.environ.get("AZURE_STORAGE_KEY") or "").strip()
+    conn = (os.environ.get("AZURE_STORAGE_CONNECTION_STRING") or "").strip()
+    if not conn and "AccountName=" in account:
+        conn = account  # 常见误填：把门户里的整串连接字符串贴进了 AZURE_STORAGE_ACCOUNT
+    if conn:
+        try:
+            return ContainerClient.from_connection_string(conn, name)
+        except ValueError:
+            raise HTTPException(503, "存储连接字符串格式不对，请从 Azure 门户的“访问密钥”重新复制") from None
     if not (account and key):
         raise HTTPException(
             503, "历史记录尚未启用：服务器没有设置 AZURE_STORAGE_ACCOUNT 和 AZURE_STORAGE_KEY"
+        )
+    # 也接受 https://<帐户名>.blob.core.windows.net 这样的网址
+    account = re.sub(r"^https?://|\.blob\.core\.windows\.net.*$", "", account)
+    if not ACCOUNT_NAME.fullmatch(account):
+        raise HTTPException(
+            503, "AZURE_STORAGE_ACCOUNT 应填存储帐户名（3 至 24 位小写字母和数字），不是网址或连接字符串"
         )
     return ContainerClient(
         f"https://{account}.blob.core.windows.net", name,
@@ -54,6 +73,7 @@ def owner_of(email: str | None) -> str:
 
 
 def _fail(e: AzureError) -> HTTPException:
+    log.warning("azure storage error: %s: %s", type(e).__name__, str(e).splitlines()[0] if str(e) else "")
     if isinstance(e, ClientAuthenticationError):
         return HTTPException(503, "存储账户的访问密钥不对，请检查 AZURE_STORAGE_KEY")
     return HTTPException(502, "存储服务暂时出错，请稍后再试")

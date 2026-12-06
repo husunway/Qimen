@@ -193,3 +193,29 @@ def test_real_container_client(monkeypatch):
     with pytest.raises(storage.HTTPException) as e:
         storage.container()
     assert e.value.status_code == 503
+
+
+def test_account_misconfiguration(monkeypatch):
+    """常见误填：账户名一栏贴了连接字符串或网址。"""
+    monkeypatch.delenv("AZURE_STORAGE_CONNECTION_STRING", raising=False)
+    monkeypatch.setenv("AZURE_STORAGE_CONTAINER", "records")
+    monkeypatch.setenv("AZURE_STORAGE_KEY", "a2V5")
+    monkeypatch.setenv(
+        "AZURE_STORAGE_ACCOUNT",
+        "DefaultEndpointsProtocol=https;AccountName=pasted;AccountKey=a2V5;EndpointSuffix=core.windows.net",
+    )
+    assert storage.container().url == "https://pasted.blob.core.windows.net/records"
+
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT", "https://qimenstore.blob.core.windows.net/")
+    assert storage.container().url == "https://qimenstore.blob.core.windows.net/records"
+
+    for bad in ("Qimen Store", "ab", "AccountName=x;garbage"):
+        monkeypatch.setenv("AZURE_STORAGE_ACCOUNT", bad)
+        with pytest.raises(storage.HTTPException) as e:
+            storage.container()
+        assert e.value.status_code == 503
+
+
+def test_azure_request_logging_is_quiet():
+    import logging
+    assert not logging.getLogger("azure.core.pipeline.policies.http_logging_policy").isEnabledFor(logging.INFO)

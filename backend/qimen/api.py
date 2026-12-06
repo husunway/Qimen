@@ -83,13 +83,14 @@ def yinpan_remedies(params: Annotated[ChartParams, Query()]) -> remedies.RemedyR
 
 class ChuxingParams(YangParams):
     days: int = Field(3, ge=1, le=7, description="从起局时间所在日起列出几天的十二时辰")
+    gate: chuxing.GateName = Field("开", description="用哪个门出行：开、休、生")
 
 
 @app.get("/api/chuxing", dependencies=[Depends(auth.require_user)])
 def chuxing_plan(params: Annotated[ChuxingParams, Query()]) -> chuxing.Plan:
-    """奇门出行诀：当前时辰的开门吉方、吉格、评分，以及之后几天每个时辰的结果。"""
+    """奇门出行诀：当前时辰该门的吉方、吉格、评分，以及之后几天每个时辰的结果。"""
     params.check()
-    return chuxing.plan(params.time, params.place, params.method, params.days)
+    return chuxing.plan(params.time, params.place, params.method, params.days, params.gate)
 
 
 @app.get("/api/yangpan", dependencies=[Depends(auth.require_user)])

@@ -109,12 +109,16 @@ export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
 
 // ---- 奇门出行诀 ----
 
+export const CHUXING_GATES = ["开", "休", "生"] as const;
+export type ChuxingGate = (typeof CHUXING_GATES)[number];
+
 export type ChuxingPattern = { name: string; meaning: string };
 
 export type ChuxingHour = {
   hour: string;
   range: string;
   time: string;
+  gate: ChuxingGate;
   palace: number;
   gua: string;
   direction: string;
@@ -133,6 +137,7 @@ export type ChuxingHour = {
 
 export type ChuxingPlan = {
   method: Settings["yangMethod"];
+  gate: ChuxingGate;
   current: ChuxingHour;
   days: { date: string; lunar: string; pillars: string; hours: ChuxingHour[] }[];
 };

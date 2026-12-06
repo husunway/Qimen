@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { useApi } from "@/lib/useApi";
-import { chartUrl, type Chart, type ChuxingPlan, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
+import { chartUrl, type Chart, type ChuxingGate, type ChuxingPlan, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Chuxing } from "./Chuxing";
 import { Learn } from "./Learn";
@@ -38,6 +38,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
   // 时间、时区、已存设置和网址里的菜单只有浏览器知道，挂载后再填
   const [query, setQuery] = useState<Query | null>(null);
   const [tab, setTabState] = useState<Tab>("yin");
+  const [gate, setGate] = useState<ChuxingGate>("开"); // 出行诀用哪个门
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -63,7 +64,8 @@ export function ChartApp({ auth }: { auth: Auth }) {
   const yin = useApi<Chart>(url("/api/yinpan", true));
   const yang = useApi<YangChart>(url("/api/yangpan", tab === "yang"));
   const remedy = useApi<RemedyReport>(url("/api/yinpan/remedies", tab === "remedy"));
-  const chuxing = useApi<ChuxingPlan>(url("/api/chuxing", tab === "chuxing"));
+  const chuxingUrl = url("/api/chuxing", tab === "chuxing");
+  const chuxing = useApi<ChuxingPlan>(chuxingUrl && `${chuxingUrl}&gate=${encodeURIComponent(gate)}`);
 
   if (!query) return null;
   const { time, settings } = query;
@@ -165,6 +167,8 @@ export function ChartApp({ auth }: { auth: Auth }) {
       {tab === "chuxing" && chuxing.data && !error && (
         <Chuxing
           plan={chuxing.data}
+          gate={gate}
+          onGate={setGate}
           onPick={(t) => {
             setTime(t);
             scrollTo({ top: 0 });

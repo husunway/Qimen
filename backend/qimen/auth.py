@@ -6,6 +6,9 @@
   从名单删掉某个邮箱（最多一分钟后生效），或更换 SESSION_SECRET，已发出的会话随即失效。
 """
 
+import base64
+import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -158,6 +161,57 @@ def read_session(token: str | None) -> User | None:
     email, provider = claims["sub"], claims.get("provider")
     if provider not in PROVIDERS or not accounts.allowed(email):
         return None
+    return User(email, provider)
+
+
+# ---- iPhone App 登录交接 ----
+# Google 不允许在 App 内嵌网页里登录，App 改到 Safari 里登录（三家的登录弹窗在 Safari 里都能用）：
+#   1. App 生成随机 verifier，用 Safari 打开 /auth/app?challenge=BASE64URL(SHA256(verifier))
+#   2. 用户在 Safari 里照常登录，网页调用 POST /api/auth/app-code 取一次性 code（本站签名，2 分钟内有效，绑定 challenge），
+#      跳回 qimen://auth?code=…
+#   3. App 在自己的网页视图里打开 /api/auth/app-exchange?code=…&verifier=…，核对后发会话 cookie
+# verifier 只在 App 里，截获 code 也换不到会话。code 的签发方与会话不同，不能互相冒用。
+
+APP_CODE_ISSUER = "qimen-app"
+APP_CODE_SECONDS = 120
+CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
+VERIFIER = re.compile(r"[A-Za-z0-9_-]{43,128}")
+
+
+def challenge_of(verifier: str) -> str:
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+
+
+def issue_app_code(user: User, challenge: str) -> str:
+    if not CHALLENGE.fullmatch(challenge):
+        raise HTTPException(422, "challenge 无效")
+    now = int(time.time())
+    return jwt.encode(
+        {"iss": APP_CODE_ISSUER, "sub": user.email, "provider": user.provider, "chal": challenge,
+         "iat": now, "exp": now + APP_CODE_SECONDS},
+        session_secret(),
+        algorithm="HS256",
+    )
+
+
+def redeem_app_code(code: str, verifier: str) -> User:
+    """核对一次性 code 与 verifier；不符、过期、账号已无权限都抛 401/403。"""
+    if not VERIFIER.fullmatch(verifier):
+        raise HTTPException(401, "登录凭证无效，请重新登录")
+    try:
+        claims = jwt.decode(
+            code, session_secret(), algorithms=["HS256"], issuer=APP_CODE_ISSUER,
+            options={"require": ["exp", "iat", "iss", "sub", "chal"]},
+        )
+    except jwt.PyJWTError:
+        raise HTTPException(401, "登录凭证无效或已过期，请重新登录") from None
+    if not hmac.compare_digest(str(claims["chal"]), challenge_of(verifier)):
+        raise HTTPException(401, "登录凭证无效，请重新登录")
+    email, provider = claims["sub"], claims.get("provider")
+    if provider not in PROVIDERS:
+        raise HTTPException(401, "登录凭证无效，请重新登录")
+    if not accounts.allowed(email):
+        raise HTTPException(403, f"{email} 没有使用权限")
     return User(email, provider)
 
 

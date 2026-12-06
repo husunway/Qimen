@@ -5,7 +5,7 @@ from zoneinfo import available_timezones
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Path, Query, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from . import accounts, auth
@@ -129,6 +129,40 @@ def me(session: Annotated[str | None, Cookie(alias=auth.COOKIE)] = None) -> dict
     """未登录返回 user: null，不报错。"""
     user = auth.read_session(session) if auth.client_ids() else None
     return {"user": None if user is None else {"email": user.email, "provider": user.provider}}
+
+
+class AppCodeRequest(BaseModel):
+    challenge: Annotated[str, StringConstraints(min_length=43, max_length=43)]
+
+
+@app.post("/api/auth/app-code")
+def app_code(body: AppCodeRequest, session: Annotated[str | None, Cookie(alias=auth.COOKIE)] = None) -> dict:
+    """iPhone App 登录第 2 步：已在 Safari 登录的用户换一个 2 分钟内有效、绑定 challenge 的一次性 code。"""
+    user = auth.read_session(session) if auth.client_ids() else None
+    if user is None:
+        raise HTTPException(401, "请先登录")
+    return {"code": auth.issue_app_code(user, body.challenge)}
+
+
+APP_LOGIN_FAILED = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>登录失败</title>
+<body style="font:16px/1.6 system-ui;padding:24px"><h1 style="font-size:20px">登录没有完成</h1>
+<p>{reason}</p><p><a href="/">返回首页重新登录</a></p></body></html>"""
+
+
+@app.get("/api/auth/app-exchange", response_model=None)
+def app_exchange(
+    code: Annotated[str, Query(max_length=4096)], verifier: Annotated[str, Query(max_length=128)]
+) -> Response:
+    """iPhone App 登录第 3 步：App 在自己的网页视图里打开此地址，核对后发会话 cookie 并回到首页。"""
+    try:
+        user = auth.redeem_app_code(code, verifier)
+    except HTTPException as e:
+        return HTMLResponse(APP_LOGIN_FAILED.format(reason=e.detail), status_code=e.status_code)
+    response = RedirectResponse("/", status_code=303)
+    auth.issue_session(response, user)
+    log.info("signed in %s via %s (iPhone app)", user.email, user.provider)
+    return response
 
 
 @app.post("/api/auth/logout")

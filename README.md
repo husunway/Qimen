@@ -134,6 +134,7 @@ cd frontend; npm run test:engine; cd ..
 - **安装到主屏幕（PWA）**：手机浏览器打开网站，iPhone 用 Safari“分享 → 添加到主屏幕”，Android 用 Chrome“安装应用”。之后像 App 一样全屏打开（`app/manifest.ts`、`public/sw.js`）。
 - **离线排盘**：登录过一次后，断网也能打开，阴盘、阳盘、出行诀改在手机上计算（`lib/engine.ts`，由 lunar-javascript 移植后端引擎，结果与后端相同，见上面的核对测试）。化解、AI 分析、历史记录、订阅用量仍需联网。Service Worker 只在正式部署（`next build`）时注册，`/api/*` 不缓存。
 - **Android App**：`android/` 是用 Bubblewrap 生成的 TWA 项目，可构建 APK 直接安装或 AAB 上传 Google Play，构建和测试方法见 [android/README.md](android/README.md)。
+- **iPhone App**：`ios/` 是 SwiftUI ＋ WKWebView 的原生外壳，登录改到 Safari 完成后用一次性 code 交回 App，“加入日历”直接写进 iPhone 日历。在 Mac 上用 Xcode 构建并用免费 Apple ID 装到自己的手机，步骤见 [ios/README.md](ios/README.md)。
 - **定位**：地点旁的“📍 定位”用手机 GPS 取经度（真太阳时）和手机当前时区。
 - **指南针**：出行诀每个吉时都有一个罗盘，红色箭头指向吉方；点“开启指南针”后随手机转动并提示向左或向右转多少度（iPhone 会请求方向传感器权限）。没有磁力计的设备只显示上北下南的静态罗盘。
 - **吉时提醒**：每个吉时可“加入日历”（下载 .ics，带提前 0～60 分钟的提醒），或一次把之后几天的全部吉时加入日历；也可直接打开 Google 日历。提醒由手机日历准时发出，不需要开着本应用、不需要联网。没有做服务器推送：Vercel 免费版的定时任务一天只能跑一次，做不到按时辰推送，iPhone 也只有安装到主屏幕的网页才能收推送。

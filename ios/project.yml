@@ -1,0 +1,51 @@
+# 用 XcodeGen 生成 Xcode 项目：brew install xcodegen && xcodegen （见 README.md）
+name: Qimen
+options:
+  bundleIdPrefix: com.husunway
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: zh-Hans
+targets:
+  Qimen:
+    type: application
+    platform: iOS
+    sources:
+      - Qimen
+    settings:
+      base:
+        PRODUCT_NAME: Qimen
+        PRODUCT_BUNDLE_IDENTIFIER: com.husunway.qimen
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: Qimen/Info.plist
+      properties:
+        CFBundleDisplayName: 奇门遁甲
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: zh-Hans
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        # Safari 登录完成后用 qimen://auth?code=… 回到 App
+        CFBundleURLTypes:
+          - CFBundleURLName: com.husunway.qimen.auth
+            CFBundleURLSchemes:
+              - qimen
+        # 网页视图只开本站；App-Bound Domains 让离线用的 Service Worker 在 App 里也能工作
+        WKAppBoundDomains:
+          - qimen-ruby.vercel.app
+        NSLocationWhenInUseUsageDescription: 用手机定位取得经度，按真太阳时排盘。
+        NSMotionUsageDescription: 出行诀的指南针需要读取手机方向，指出吉方。
+        NSCalendarsWriteOnlyAccessUsageDescription: 把选中的吉时写进日历，到时提醒你。
+        NSCalendarsUsageDescription: 把选中的吉时写进日历，到时提醒你。

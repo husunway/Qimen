@@ -2,6 +2,7 @@
  * 吉时提醒：导出 iCalendar（.ics）文件，带提前提醒（VALARM），手机日历到点就会通知；
  * 也可直接打开 Google 日历的新建活动页。纯本机生成，不经服务器。
  */
+import { appAddToCalendar, inApp } from "./app";
 import { toInstant } from "./zone";
 import type { ChuxingHour } from "./yinpan";
 
@@ -77,6 +78,16 @@ export function buildIcs(hours: ChuxingHour[], tz: string, remindMinutes: number
 
 /** 下载 .ics；手机上打开即可加入系统日历 */
 export function downloadIcs(hours: ChuxingHour[], tz: string, remindMinutes: number, name: string): void {
+  // iPhone App 里不能下载文件：直接写进系统日历
+  if (inApp()) {
+    appAddToCalendar(
+      hours.map((h) => {
+        const { start, end } = hourSpan(h, tz);
+        return { title: eventTitle(h), start, end, notes: eventDetails(h), alarmMinutes: remindMinutes };
+      }),
+    );
+    return;
+  }
   const blob = new Blob([buildIcs(hours, tz, remindMinutes)], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

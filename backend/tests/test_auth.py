@@ -168,3 +168,61 @@ def test_whole_site_requires_login(client, path):
     client.cookies.clear()
     assert client.get("/api/auth/config").status_code == 200
     assert client.get("/api/auth/me").status_code == 200
+
+
+# ---- iPhone App 登录交接 ----
+
+VERIFIER = "v" * 20 + "_-" + "A1b2C3d4e5F6g7H8i9J0k" + "zz"  # 45 个 base64url 字符
+
+
+def app_code(client, verifier=VERIFIER):
+    sign_in(client, "google", id_token("google"))
+    return client.post("/api/auth/app-code", json={"challenge": auth.challenge_of(verifier)})
+
+
+def test_app_sign_in_handoff(client):
+    r = app_code(client)
+    assert r.status_code == 200
+    code = r.json()["code"]
+    # App 自己的网页视图：没有 Safari 的 cookie
+    app = TestClient(api.app, base_url="https://testserver")
+    r = app.get("/api/auth/app-exchange", params={"code": code, "verifier": VERIFIER}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert app.get("/api/auth/me").json()["user"] == {"email": OWNER, "provider": "google"}
+
+
+def test_app_code_requires_sign_in_and_valid_challenge(client):
+    assert client.post("/api/auth/app-code", json={"challenge": "a" * 43}).status_code == 401
+    sign_in(client, "google", id_token("google"))
+    assert client.post("/api/auth/app-code", json={"challenge": "a" * 42}).status_code == 422
+    assert client.post("/api/auth/app-code", json={"challenge": "a" * 42 + "!"}).status_code == 422
+
+
+def test_app_exchange_rejects_bad_codes(client, monkeypatch):
+    code = app_code(client).json()["code"]
+    app = TestClient(api.app, base_url="https://testserver")
+
+    def exchange(code, verifier=VERIFIER):
+        return app.get("/api/auth/app-exchange", params={"code": code, "verifier": verifier}, follow_redirects=False)
+
+    assert exchange(code, "w" * 45).status_code == 401  # verifier 不对：截获 code 也没用
+    assert exchange(code, "short").status_code == 401
+    assert exchange(code + "x").status_code == 401  # 篡改
+    session = session_cookie(auth.User(OWNER, "google"))
+    assert exchange(session).status_code == 401  # 会话 cookie 不能当 code 用
+    now = int(time.time())
+    expired = jwt.encode({"iss": auth.APP_CODE_ISSUER, "sub": OWNER, "provider": "google",
+                          "chal": auth.challenge_of(VERIFIER), "iat": now - 300, "exp": now - 180}, SECRET, algorithm="HS256")
+    assert exchange(expired).status_code == 401
+    assert app.get("/api/auth/me").json()["user"] is None
+    # code 也不能当会话 cookie 用
+    app.cookies.set(auth.COOKIE, code, domain="testserver.local", path="/api")
+    assert app.get("/api/auth/me").json()["user"] is None
+    # 换到之前被移出名单
+    member = "member@x.com"
+    monkeypatch.setenv("ALLOWED_EMAILS", member)
+    c2 = TestClient(api.app, base_url="https://testserver")
+    sign_in(c2, "google", id_token("google", email=member))
+    code = c2.post("/api/auth/app-code", json={"challenge": auth.challenge_of(VERIFIER)}).json()["code"]
+    monkeypatch.setenv("ALLOWED_EMAILS", "someone@else.com")
+    assert exchange(code).status_code == 403

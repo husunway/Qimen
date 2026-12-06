@@ -1,0 +1,7 @@
+# 由 xcodegen 从 project.yml 生成
+Qimen.xcodeproj/
+Qimen/Info.plist
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate

@@ -5,6 +5,7 @@ import {
   appleSignIn, Cancelled, exchange, logout, microsoftSignIn, prepareApple, prepareMicrosoft,
   PROVIDER_NAMES, renderGoogleButton, type Provider, type Providers, type User,
 } from "@/lib/auth";
+import { appSignIn, inApp } from "@/lib/app";
 
 type Props = {
   providers: Providers;
@@ -39,6 +40,8 @@ export function Login({ providers, user, onChange }: Props) {
   const [busy, setBusy] = useState<Provider | null>(null);
   const [error, setError] = useState("");
   const signedIn = user !== null;
+  // iPhone App 里 Google 不允许登录：改由 App 打开 Safari 登录，不加载各家的登录脚本
+  const [app] = useState(inApp);
 
   useEffect(() => {
     callback.current = onChange;
@@ -61,7 +64,7 @@ export function Login({ providers, user, onChange }: Props) {
   });
 
   useEffect(() => {
-    if (signedIn) return;
+    if (signedIn || app) return;
     let cancelled = false;
     const failed = (name: string) => () => !cancelled && setError(`${name} 登录加载失败，请检查网络后刷新页面。`);
     if (providers.google && google.current) {
@@ -82,7 +85,7 @@ export function Login({ providers, user, onChange }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [providers.google, providers.apple, providers.microsoft, signedIn]);
+  }, [providers.google, providers.apple, providers.microsoft, signedIn, app]);
 
   if (user) {
     return (
@@ -99,6 +102,19 @@ export function Login({ providers, user, onChange }: Props) {
           退出
         </button>
       </p>
+    );
+  }
+
+  if (app) {
+    return (
+      <div className="login">
+        <p className="hint">本站仅限授权账号使用，请先登录。会跳到 Safari 登录（可用 Google、Apple 或 Microsoft 账号），完成后自动回到 App。</p>
+        <div className="login-buttons">
+          <button type="button" className="sso" onClick={appSignIn}>
+            登录
+          </button>
+        </div>
+      </div>
     );
   }
 

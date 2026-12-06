@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.husunway.qimen",
+      "sha256_cert_fingerprints": [
+        "E6:CD:AF:EF:DB:A9:6A:F0:A7:ED:DA:88:01:30:AF:0C:83:75:0D:C2:21:26:31:9B:F5:ED:2D:77:F9:9A:15:18"
+      ]
+    }
+  }
+]

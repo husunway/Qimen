@@ -1,0 +1,52 @@
+{
+  "packageId": "com.husunway.qimen",
+  "host": "qimen-ruby.vercel.app",
+  "name": "奇门遁甲排盘",
+  "launcherName": "奇门遁甲",
+  "display": "standalone",
+  "themeColor": "#A5301F",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#EEF0EC",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://qimen-ruby.vercel.app/icon-512.png",
+  "maskableIconUrl": "https://qimen-ruby.vercel.app/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "%USERPROFILE%/.qimen-android/qimen-upload.jks",
+    "alias": "qimen"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "unknown",
+  "webManifestUrl": "https://qimen-ruby.vercel.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://qimen-ruby.vercel.app/",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [
+    {
+      "name": "upload",
+      "value": "E6:CD:AF:EF:DB:A9:6A:F0:A7:ED:DA:88:01:30:AF:0C:83:75:0D:C2:21:26:31:9B:F5:ED:2D:77:F9:9A:15:18"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

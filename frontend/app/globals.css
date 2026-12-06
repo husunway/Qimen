@@ -261,11 +261,12 @@ button.link { width: auto; min-height: 0; padding: 0; color: var(--accent); back
   position: sticky; top: 0; z-index: 10;
   display: flex; gap: 2px;
   margin: 0 -12px; padding: 0 8px;
+  overflow-x: auto; scrollbar-width: none;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .tabs button {
-  flex: 1; min-width: 0; min-height: 44px; padding: 0 2px;
+  flex: 1 0 auto; width: auto; min-height: 44px; padding: 0 6px; white-space: nowrap;
   font-size: 15px; color: var(--muted);
   background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
 }
@@ -427,3 +428,77 @@ details p { font-size: 13px; color: var(--muted); }
 .compass-hub { fill: var(--ink); }
 .cx-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; }
 .cx-remind select { width: auto; }
+
+/* 农历万年历 */
+.almanac { display: grid; gap: 12px; }
+.al-nav { display: flex; gap: 6px; align-items: center; }
+.al-nav select { flex: 1 1 0; width: auto; min-width: 0; }
+.al-nav button { flex: none; width: auto; min-width: 44px; padding: 0 10px; }
+.al-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.al-week { text-align: center; font-size: 13px; color: var(--muted); padding: 2px 0; }
+.al-cell {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  min-width: 0; min-height: 58px; padding: 4px 1px 3px;
+  background: var(--surface); border: 1px solid transparent; border-radius: 6px; color: var(--ink);
+}
+.al-cell.out { opacity: 0.4; }
+.al-cell.today { border-color: var(--accent); }
+.al-cell.sel { background: var(--accent); color: #fff; }
+.al-cell.sel .al-label { color: #fff; }
+.al-day { font-size: 17px; font-weight: 600; line-height: 1.2; }
+.al-label { font-size: 11px; line-height: 1.2; color: var(--muted); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+.al-label.festival, .al-label.saint { color: var(--accent); }
+.al-label.term { color: var(--wood); }
+.al-marks { display: flex; gap: 2px; height: 5px; }
+.al-marks i, .al-legend i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; }
+.al-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
+.al-legend i { margin-right: 4px; vertical-align: middle; width: 7px; height: 7px; }
+i.hd { background: var(--wood); }
+i.fo { background: var(--earth); }
+i.dao { background: var(--water); }
+i.ru { background: var(--fire); }
+.al-hol { position: absolute; top: 1px; right: 2px; font-size: 9px; line-height: 1; padding: 1px 2px; border-radius: 3px; background: var(--wood); color: #fff; font-style: normal; }
+.al-hol.work { background: var(--muted); }
+.al-detail .al-hol { position: static; font-size: 12px; padding: 1px 4px; }
+.al-detail { display: grid; gap: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.al-head { display: flex; gap: 14px; align-items: center; }
+.al-big { font: 700 48px/1 var(--serif); color: var(--accent); min-width: 1.4em; text-align: center; }
+.al-head p { margin: 0; }
+.al-date { font-weight: 600; }
+.al-lunar { font: 700 20px/1.4 var(--serif); }
+.al-shen { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 0; }
+.al-badge { padding: 2px 8px; border-radius: 12px; font-weight: 700; color: #fff; }
+.al-badge.good { background: var(--metal); }
+.al-badge.bad { background: var(--muted); }
+.al-yiji { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.al-yiji section { display: flex; gap: 8px; padding: 8px; border-radius: 6px; }
+.al-yiji h4 { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; border-radius: 50%; color: #fff; font: 700 16px var(--serif); }
+.al-yiji p { margin: 0; line-height: 1.6; }
+.al-yiji .yi { background: color-mix(in srgb, var(--wood) 10%, transparent); }
+.al-yiji .yi h4 { background: var(--wood); }
+.al-yiji .ji { background: color-mix(in srgb, var(--fire) 10%, transparent); }
+.al-yiji .ji h4 { background: var(--fire); }
+.al-fest, .al-info { display: grid; gap: 6px; margin: 0; }
+.al-fest > div, .al-info > div { display: grid; grid-template-columns: 5em 1fr; gap: 8px; align-items: baseline; }
+.al-fest dt, .al-info dt { color: var(--muted); font-size: 14px; }
+.al-fest dd, .al-info dd { margin: 0; }
+.al-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.al-chip { padding: 1px 8px; border-radius: 10px; font-size: 14px; border: 1px solid var(--line); }
+.al-chip.fo { border-color: var(--earth); color: var(--earth); }
+.al-chip.dao { border-color: var(--water); color: var(--water); }
+.al-chip.ru { border-color: var(--fire); color: var(--fire); }
+.al-more summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.al-more p { margin: 4px 0; font-size: 14px; }
+.al-detail h4 { margin: 4px 0 0; }
+.al-hours { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+.al-hours details { padding: 4px 8px; border-radius: 6px; border-left: 3px solid var(--line); background: var(--bg); }
+.al-hours details.good { border-left-color: var(--wood); }
+.al-hours details.bad { border-left-color: var(--fire); }
+.al-hours summary { display: flex; flex-wrap: wrap; gap: 0 8px; cursor: pointer; font-size: 14px; }
+.al-hours p { margin: 4px 0; font-size: 13px; line-height: 1.6; }
+.al-find { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.al-find .field { flex: 1 1 140px; }
+.al-found { margin: 0; padding-left: 1.2em; line-height: 1.9; }
+@media (max-width: 420px) {
+  .al-yiji, .al-hours { grid-template-columns: 1fr; }
+}

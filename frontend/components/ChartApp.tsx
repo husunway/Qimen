@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { useApi } from "@/lib/useApi";
@@ -17,11 +18,16 @@ import { Summary, yangJu, yinJu } from "./Summary";
 
 type Query = { time: string; settings: Settings };
 
+// 万年历带着整套黄历数据，单独打包，打开时才加载（联网时会提前下载，断网也能用）
+const loadCalendar = () => import("./Calendar");
+const Calendar = dynamic(loadCalendar, { ssr: false, loading: () => <p className="hint">正在载入万年历……</p> });
+
 export const TABS = [
   ["yin", "阴盘"],
   ["yang", "阳盘"],
   ["remedy", "化解"],
   ["chuxing", "出行"],
+  ["calendar", "万年历"],
   ["ai", "AI 分析"],
   ["history", "历史"],
   ["learn", "学习"],
@@ -58,6 +64,12 @@ export function ChartApp({ auth }: { auth: Auth }) {
     return () => cancelAnimationFrame(id);
   }, []);
 
+  // 提前下载万年历，让 Service Worker 缓存住，断网也能打开
+  useEffect(() => {
+    const id = setTimeout(() => void loadCalendar().catch(() => undefined), 3000);
+    return () => clearTimeout(id);
+  }, []);
+
   function setTab(next: Tab) {
     setTabState(next);
     history.replaceState(null, "", `#${next}`);
@@ -92,7 +104,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
     setQuery({ time, settings: next });
   }
 
-  const usesChart = tab !== "history" && tab !== "learn";
+  const usesChart = tab !== "history" && tab !== "learn" && tab !== "calendar";
   const error = longitudeMissing
     ? "请填写经度，或关闭真太阳时。"
     : tab === "yang"
@@ -189,6 +201,16 @@ export function ChartApp({ auth }: { auth: Auth }) {
           <PlateGrid plate={yinChart.plate} markHarms />
           {remedy.data && <RemedyList report={remedy.data} />}
         </>
+      )}
+
+      {tab === "calendar" && (
+        <Calendar
+          onPick={(t) => {
+            setTime(t);
+            setTab("yin");
+            scrollTo({ top: 0 });
+          }}
+        />
       )}
 
       {tab === "chuxing" && chuxing.data && !error && (

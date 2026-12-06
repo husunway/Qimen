@@ -71,6 +71,37 @@ def test_rituals_follow_the_source():
     assert chuxing._action("戊", "乙") == "把钱包里的钱拿出来数一数，再双手合十祈福、念佛号"
 
 
+def test_jingmen_follows_the_same_rules():
+    """景门原文没有实例：宫位按门宫生克推出，取震巽坤艮。"""
+    allowed = [p for p in chuxing.PALACES if chuxing.palace_verdict("景", p) is None]
+    assert sorted(allowed) == [2, 3, 4, 8]
+    assert chuxing.palace_verdict("景", 9) == "景门伏吟"
+    assert chuxing.palace_verdict("景", 1) == "宫克门"
+    assert chuxing.palace_verdict("景", 6) == "门迫"
+    p = chuxing.plan(datetime(2026, 9, 19), PLACE, 7, "景")
+    good = [h for d in p.days for h in d.hours if h.good]
+    assert good and all(h.palace in allowed and h.gate == "景" for h in good)
+    assert good[0].static.find("【文殊菩萨】") > 0 and "写一个【景】字" in good[0].dynamic[1]
+
+
+@pytest.mark.parametrize("gate, palaces", [
+    ("伤", [1, 4, 9]), ("杜", [1, 3, 9]), ("死", [6, 7, 9]), ("惊", [1, 2, 6, 8]),
+])
+def test_other_gates_follow_the_same_rules(gate, palaces):
+    assert sorted(p for p in chuxing.PALACES if chuxing.palace_verdict(gate, p) is None) == palaces
+    p = chuxing.plan(datetime(2026, 9, 19), PLACE, 7, gate)
+    good = [h for d in p.days for h in d.hours if h.good]
+    assert good and all(h.palace in palaces for h in good)
+    h = good[0]
+    assert h.hint.startswith(f"{gate}门宜") and f"落{h.gua}宫（{h.direction}）" in h.hint
+    assert f"写一个【{gate}】字" in h.dynamic[1]
+
+
+def test_hint_names_gate_and_palace():
+    h = hour_at("2026-10-01T18:00")
+    assert h.hint == "开门宜开业开张、求职上任、拜见贵人、洽谈合作；落兑宫（西方），利口才社交、宴请聚会、收款结账。"
+
+
 def test_wu_bu_yu():
     assert chuxing.wu_bu_yu("己", "乙") and chuxing.wu_bu_yu("甲", "庚")
     assert not chuxing.wu_bu_yu("甲", "辛")  # 阴阳不同

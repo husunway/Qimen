@@ -346,9 +346,10 @@ details p { font-size: 13px; color: var(--muted); }
 .chuxing h3 { font-size: 15px; padding-top: 6px; border-top: 1px solid var(--line); }
 .chuxing h4 { font-size: 14px; margin-top: 6px; }
 .cx-day { display: grid; gap: 8px; }
-.cx-gates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cx-gates .hint { flex-basis: 100%; }
-.cx-gates button { flex: 1; width: auto; min-width: 0; border-radius: 999px; padding: 6px 8px; }
+.cx-gates { display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; gap: 8px; }
+.cx-gates .hint { grid-column: 1 / -1; }
+.cx-gates button { width: auto; min-width: 0; border-radius: 999px; padding: 6px 8px; }
+.cx-hint { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--bg); }
 .cx-gates button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 .cx-card { padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .cx-card.good { border-left: 4px solid var(--accent); }

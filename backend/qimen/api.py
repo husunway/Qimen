@@ -83,7 +83,7 @@ def yinpan_remedies(params: Annotated[ChartParams, Query()]) -> remedies.RemedyR
 
 class ChuxingParams(ChartParams):
     days: int = Field(3, ge=1, le=7, description="从起局时间所在日起列出几天的十二时辰")
-    gate: chuxing.GateName = Field("开", description="用哪个门出行：开、休、生")
+    gate: chuxing.GateName = Field("开", description="用哪个门出行：开、休、生、景、伤、杜、死、惊")
 
 
 @app.get("/api/chuxing", dependencies=[Depends(auth.require_user)])

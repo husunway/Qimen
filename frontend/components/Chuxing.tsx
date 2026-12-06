@@ -2,7 +2,17 @@
 
 import { CHUXING_GATES, type ChuxingGate, type ChuxingHour, type ChuxingPlan } from "@/lib/yinpan";
 
-const GATE_PALACES = { 开: "坎、艮、坤、兑", 休: "乾、兑、震、巽", 生: "离、乾、兑" } as const;
+const GATE_PALACES = {
+  开: "坎、艮、坤、兑",
+  休: "乾、兑、震、巽",
+  生: "离、乾、兑",
+  景: "震、巽、坤、艮",
+  伤: "坎、离、巽",
+  杜: "坎、离、震",
+  死: "离、乾、兑",
+  惊: "坤、艮、坎、乾",
+} as const;
+const SOURCED = ["开", "休", "生"]; // 原文有实例的门
 
 function Head({ h }: { h: ChuxingHour }) {
   return (
@@ -19,6 +29,7 @@ function Head({ h }: { h: ChuxingHour }) {
 function Detail({ h }: { h: ChuxingHour }) {
   return (
     <div className="cx-detail">
+      <p className="cx-hint">{h.hint}</p>
       <p className="hint">
         {h.gate}门落{h.gua}宫 · {h.star} · {h.god} · 天盘{h.stems[0]}、地盘{h.stems[1]}
       </p>
@@ -78,7 +89,7 @@ export function Chuxing({
             className={g === gate ? "active" : ""}
             onClick={() => onGate(g)}
           >
-            {g}门出行
+            {g}门
           </button>
         ))}
         {plan.gate !== gate && <span className="hint">正在排{gate}门……</span>}
@@ -137,7 +148,7 @@ export function Chuxing({
         出行诀属阳盘置闰法（不随“排盘设置”的定局法）。取{plan.gate}门所落之宫：只取宫生门、门生宫或比和（{plan.gate}门为
         {GATE_PALACES[plan.gate]}），门迫、宫克门、伏吟、反吟不取；该宫空亡、击刑、临白虎、五不遇时也不取。评分底分
         40，吉星（天辅、天心、天任）、吉神（值符、太阴、六合、九天）各加 20，天盘、地盘为乙丙丁戊各加 10。以上规则由《开门、休门、生门出行诀》的
-        95 个实例反推，为传统术数参考。
+        95 个实例反推；{SOURCED.includes(plan.gate) ? "" : `原文没有${plan.gate}门的实例，按同样的规则套用，祈请的神明和动作为按类象补写。`}伤、杜、死、惊为凶门，宜做提示里那类事，不宜一般求财求吉。以上为传统术数参考。
       </p>
     </section>
   );

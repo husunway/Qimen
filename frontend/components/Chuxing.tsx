@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { computeOffline } from "@/lib/offline";
+import { LAYOUT } from "@/lib/palaces";
 import { downloadIcs, googleCalendarUrl, hourSpan } from "@/lib/calendar";
 import { Compass } from "./Compass";
 import { JigeGuide, JIGE_ANCHOR, showJige } from "./JigeGuide";
@@ -91,6 +93,115 @@ function Detail({ h, remind }: { h: ChuxingHour; remind: Remind }) {
   );
 }
 
+const LUCKY: ChuxingGate[] = ["开", "休", "生"];
+const DIRECTIONS: Record<number, string> = {
+  1: "北", 2: "西南", 3: "东", 4: "东南", 5: "中", 6: "西北", 7: "西", 8: "东北", 9: "南",
+};
+const HOUR = 3_600_000;
+const wall = (t: string) => Date.parse(`${t}:00Z`);
+
+/** 九宫视图：起局时间所在时辰起 12 小时内，开、休、生三吉门各时辰落在哪一宫、几分 */
+function NineGrid({ time, urlFor, remind }: { time: string; urlFor: (gate: ChuxingGate) => string | null; remind: Remind }) {
+  // 在本机用离线引擎算（与后端逐行一致），三门两天共七十多个盘，比请求三次接口快得多
+  const urls = LUCKY.map((g) => urlFor(g) && `${urlFor(g)}&days=2`);
+  const key0 = urls.join("|");
+  const [state, setState] = useState<{ key: string; plans: ChuxingPlan[] | null; error: string } | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    if (urls.some((u) => !u)) return;
+    let cancelled = false;
+    Promise.all(urls.map((u) => computeOffline(u!) as Promise<ChuxingPlan>)).then(
+      (plans) => !cancelled && setState({ key: key0, plans, error: "" }),
+      (e: Error) => !cancelled && setState({ key: key0, plans: null, error: e.message }),
+    );
+    return () => {
+      cancelled = true;
+    };
+    // urls 由 key0 决定
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key0]);
+  if (state?.error) return <p className="error" role="alert">{state.error}</p>;
+  if (!state?.plans || state.key !== key0) return <p className="hint" role="status">正在排开、休、生三门……</p>;
+
+  // 时辰 [正中-1h, 正中+1h) 与 [起局时间, 起局时间+12h) 有重叠就算
+  const start = wall(time);
+  const hours = state.plans
+    .flatMap((p) => p.days.flatMap((d) => d.hours))
+    .filter((h) => wall(h.time) + HOUR > start && wall(h.time) - HOUR < start + 12 * HOUR)
+    .filter((h) => showAll || h.good)
+    .sort((a, b) => a.time.localeCompare(b.time) || LUCKY.indexOf(a.gate) - LUCKY.indexOf(b.gate));
+  const key = (h: ChuxingHour) => `${h.gate}-${h.time}`;
+  const selected = hours.find((h) => key(h) === picked);
+  const when = (h: ChuxingHour) =>
+    `${h.time.slice(0, 10) === time.slice(0, 10) ? "" : "明日"}${h.hour}时 ${h.range}`;
+
+  return (
+    <>
+      <label className="check">
+        <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
+        也显示不取的时辰（门迫、空亡等）
+      </label>
+      <section className="cx-grid" aria-label="九宫吉门">
+        {LAYOUT.map((n) =>
+          n === 5 ? (
+            <div key={n} className="cx-cell center">
+              <b>中5</b>
+              <span className="hint">开、休、生三吉门</span>
+              <span className="hint">今后 12 小时</span>
+            </div>
+          ) : (
+            <div key={n} className="cx-cell">
+              <p className="cx-cell-head">
+                {DIRECTIONS[n]}
+                <span className="hint">
+                  {"坎坤震巽 乾兑艮离"[n - 1]}
+                  {n}
+                </span>
+              </p>
+              {!hours.some((h) => h.palace === n) && <span className="hint">无</span>}
+              <ul>
+                {hours
+                  .filter((h) => h.palace === n)
+                  .map((h) => (
+                    <li key={key(h)} className={h.good ? "good" : "bad"}>
+                      <button
+                        type="button"
+                        aria-pressed={picked === key(h)}
+                        title={h.good ? undefined : h.reasons.join("；")}
+                        onClick={() => setPicked(picked === key(h) ? null : key(h))}
+                      >
+                        <b>{h.gate}门</b>
+                        <span>{h.good ? `${h.score}分` : "不取"}</span>
+                        <span className="cx-when">{when(h)}</span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ),
+        )}
+      </section>
+      <p className="hint">
+        每宫列出起局时间所在时辰起 12 小时内，开、休、生门落到这一宫、按出行诀可取的时辰和评分，方位即宫名旁的方向。按一个时辰看详情。勾选上面一项可同时看到不取的时辰及原因。
+      </p>
+      {selected && (
+        <article className={`cx-card ${selected.good ? "good" : "bad"}`}>
+          <header>
+            <b>{selected.gate}门</b>
+            <Head h={selected} />
+          </header>
+          {selected.good ? (
+            <Detail h={selected} remind={remind} />
+          ) : (
+            <p>此时辰不宜用{selected.gate}门出行：{selected.reasons.join("；")}。</p>
+          )}
+        </article>
+      )}
+    </>
+  );
+}
+
 /** 奇门出行诀：当前时辰该门的吉方，以及之后几天的吉时一览 */
 export function Chuxing({
   plan,
@@ -98,6 +209,8 @@ export function Chuxing({
   onGate,
   onPick,
   tz,
+  time,
+  urlFor,
 }: {
   plan: ChuxingPlan;
   gate: ChuxingGate;
@@ -105,7 +218,12 @@ export function Chuxing({
   onPick: (time: string) => void;
   /** 钟表时间所在时区，用于日历提醒 */
   tz: string;
+  /** 起局时间（当地钟表时间） */
+  time: string;
+  /** 某个门的出行诀接口地址，九宫视图用 */
+  urlFor: (gate: ChuxingGate) => string | null;
 }) {
+  const [grid, setGrid] = useState(false);
   const { current } = plan;
   const all = plan.days.flatMap((d) => d.hours);
   const upcoming = all.find((h) => h.good && h.time > current.time);
@@ -117,8 +235,25 @@ export function Chuxing({
   const [now] = useState(() => Date.now());
   const future = all.filter((h) => h.good && hourSpan(h, tz).end > now);
 
+  const toggle = (
+    <div className="buttons">
+      <button type="button" className="toggle" onClick={() => setGrid(!grid)}>
+        {grid ? "返回列表" : "九宫视图（今后 12 小时吉门）"}
+      </button>
+    </div>
+  );
+  if (grid) {
+    return (
+      <section className="chuxing" aria-label="奇门出行诀九宫视图">
+        {toggle}
+        <NineGrid time={time} urlFor={urlFor} remind={remind} />
+      </section>
+    );
+  }
+
   return (
     <section className="chuxing" aria-label="奇门出行诀">
+      {toggle}
       <div className="cx-gates" role="radiogroup" aria-label="出行用门">
         {CHUXING_GATES.map((g) => (
           <button

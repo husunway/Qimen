@@ -204,16 +204,58 @@ export function showJige(name: string) {
   target?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+const INTRO = (
+  <p className="hint">
+        下面逐条列出出行诀用到的吉格：本站怎么判定、古籍原文、白话解释。原文照维基文库所收版本逐字引用（保留繁体和异体字），点书名可以查看原书。
+        每条标明它与古籍的关系：与古籍一致、古籍有但出行诀用法不同、古籍中未找到。找不到出处的就写找不到，不另编出处。
+  </p>
+);
+
+/** 出行页里的折叠说明 */
 export function JigeGuide() {
   return (
     <details id="jige" className="jige">
       <summary>吉格科普：每个吉格的意思和古籍出处</summary>
-      <p className="hint">
-        下面逐条列出出行诀用到的吉格：本站怎么判定、古籍原文、白话解释。原文照维基文库所收版本逐字引用（保留繁体和异体字），点书名可以查看原书。
-        每条标明它与古籍的关系：与古籍一致、古籍有但出行诀用法不同、古籍中未找到。找不到出处的就写找不到，不另编出处。
+      {INTRO}
+      <Entries prefix="jige" />
+    </details>
+  );
+}
+
+/** 学习页：整页展开，带目录 */
+export function JigeLesson({ onOpenChuxing }: { onOpenChuxing: () => void }) {
+  return (
+    <section className="jige learn-jige" aria-label="出行吉格">
+      <h2>出行吉格</h2>
+      <p>
+        “出行”页按《开门、休门、生门出行诀》挑出每天适合出门的时辰，并标出该时辰所带的吉格。每个吉格的意思、判定方法和古籍出处如下。
       </p>
+      {INTRO}
+      <nav className="jige-toc" aria-label="吉格目录">
+        <ol>
+          {ENTRIES.map((e) => (
+            <li key={e.id}>
+              <a href={`#learn-jige-${e.id}`}>{e.names.join("、")}</a>{" "}
+              <span className={`jige-verdict ${e.verdict}`}>{VERDICTS[e.verdict]}</span>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <Entries prefix="learn-jige" />
+      <p>
+        <button type="button" className="link" onClick={onOpenChuxing}>
+          去“出行”页看今天哪些时辰带吉格
+        </button>
+      </p>
+    </section>
+  );
+}
+
+function Entries({ prefix }: { prefix: string }) {
+  return (
+    <>
       {ENTRIES.map((e) => (
-        <article key={e.id} id={`jige-${e.id}`} className="jige-entry">
+        <article key={e.id} id={`${prefix}-${e.id}`} className="jige-entry">
           <h3>
             {e.names.join("、")} <span className={`jige-verdict ${e.verdict}`}>{VERDICTS[e.verdict]}</span>
           </h3>
@@ -249,6 +291,6 @@ export function JigeGuide() {
           )}
         </article>
       ))}
-    </details>
+    </>
   );
 }

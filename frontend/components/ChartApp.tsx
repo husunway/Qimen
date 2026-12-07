@@ -8,6 +8,7 @@ import { chartUrl, type Chart, type ChuxingGate, type ChuxingPlan, type RemedyRe
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Chuxing } from "./Chuxing";
 import { Community } from "./Community";
+import { JigeLesson } from "./JigeGuide";
 import { Learn } from "./Learn";
 import { PaipanGuide } from "./PaipanGuide";
 import type { Auth } from "./AuthGate";
@@ -46,6 +47,7 @@ function shiftHours(time: string, hours: number): string {
 const LEARN_PAGES = [
   ["paipan", "阴盘排盘"],
   ["yongshen", "用神分析"],
+  ["jige", "出行吉格"],
 ] as const;
 type LearnPage = (typeof LEARN_PAGES)[number][0];
 
@@ -175,10 +177,15 @@ export function ChartApp({ auth }: { auth: Auth }) {
               </button>
             ))}
           </div>
-          {learnPage === "paipan" ? (
-            <PaipanGuide onOpenExample={openExample} />
-          ) : (
-            <Learn onOpenExample={openExample} />
+          {learnPage === "paipan" && <PaipanGuide onOpenExample={openExample} />}
+          {learnPage === "yongshen" && <Learn onOpenExample={openExample} />}
+          {learnPage === "jige" && (
+            <JigeLesson
+              onOpenChuxing={() => {
+                setTab("chuxing");
+                scrollTo({ top: 0 });
+              }}
+            />
           )}
         </>
       )}
@@ -237,6 +244,8 @@ export function ChartApp({ auth }: { auth: Auth }) {
           gate={gate}
           onGate={setGate}
           tz={settings.tz}
+          time={time}
+          urlFor={(g) => chuxingUrl && `${chuxingUrl}&gate=${encodeURIComponent(g)}`}
           onPick={(t) => {
             setTime(t);
             scrollTo({ top: 0 });

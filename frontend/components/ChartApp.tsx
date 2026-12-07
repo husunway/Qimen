@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { chartUrl, type Chart, type ChuxingGate, type ChuxingPlan, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Chuxing } from "./Chuxing";
+import { Community } from "./Community";
 import { Learn } from "./Learn";
 import { PaipanGuide } from "./PaipanGuide";
 import type { Auth } from "./AuthGate";
@@ -28,6 +29,7 @@ export const TABS = [
   ["remedy", "化解"],
   ["chuxing", "出行"],
   ["calendar", "万年历"],
+  ["community", "求测"],
   ["ai", "AI 分析"],
   ["history", "历史"],
   ["learn", "学习"],
@@ -104,7 +106,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
     setQuery({ time, settings: next });
   }
 
-  const usesChart = tab !== "history" && tab !== "learn" && tab !== "calendar";
+  const usesChart = tab !== "history" && tab !== "learn" && tab !== "calendar" && tab !== "community";
   const error = longitudeMissing
     ? "请填写经度，或关闭真太阳时。"
     : tab === "yang"
@@ -212,6 +214,22 @@ export function ChartApp({ auth }: { auth: Auth }) {
           }}
         />
       )}
+
+      {tab === "community" &&
+        (auth.storage && auth.user ? (
+          <Community
+            time={time}
+            settings={settings}
+            onOpen={(t, s) => {
+              // 只换当前的盘，不改存下的默认地点
+              setQuery({ time: t, settings: { ...settings, ...s } });
+              setTab("yin");
+              scrollTo({ top: 0 });
+            }}
+          />
+        ) : (
+          <p className="hint">求测社区需要登录，并且服务器配置了存储才能使用。</p>
+        ))}
 
       {tab === "chuxing" && chuxing.data && !error && (
         <Chuxing

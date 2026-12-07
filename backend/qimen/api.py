@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from . import accounts, auth
 from .analysis import build_prompt, make_backend, stream_analysis
-from . import chuxing, remedies, storage, yangpan
+from . import chuxing, community, remedies, storage, yangpan
 from .facts import describe
 from .screen import reject_reason
 from .yinpan import Chart, YearBy, compute, moment
@@ -299,4 +299,125 @@ def admin_set_plan(email: Email, body: AccountUpdate) -> dict:
 def admin_remove(email: Email) -> dict:
     """删除账户：不在 ALLOWED_EMAILS 里的就不能再登录；历史记录保留。"""
     accounts.remove(email.lower())
+    return {"ok": True}
+
+
+# ---- 求测社区 ----
+
+PostId = Annotated[str, Path(pattern=storage.ID_PATTERN)]
+AnswerId = Annotated[str, Path(pattern=r"^[0-9a-f]{8}$")]
+
+
+class SharedSettings(BaseModel):
+    """分享出去的排盘设置：与前端 Settings 相同，只保留排盘需要的部分"""
+    dayStart: Literal["23", "0"] = "23"
+    yearBy: YearBy = "lichun"
+    trueSolar: bool = True
+    city: Annotated[str, StringConstraints(max_length=40)] = ""
+    longitude: Annotated[str, StringConstraints(max_length=20)] = ""
+    tz: Annotated[str, StringConstraints(max_length=64)] = "Asia/Shanghai"
+    yangMethod: yangpan.Method = "chaibu"
+
+
+class NewPost(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=1000)]
+    time: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")]
+    settings: SharedSettings
+
+
+class NewAnswer(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
+
+
+class Rating(BaseModel):
+    stars: Annotated[int, Field(ge=1, le=5)]
+
+
+class Nickname(BaseModel):
+    nickname: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=16)]
+
+
+class Redeem(BaseModel):
+    percent: int
+
+
+@app.get("/api/community/profile")
+def community_profile(user: UserEmail) -> dict:
+    """昵称、奖励点、折扣券和规则。"""
+    return community.profile(user)
+
+
+@app.put("/api/community/profile")
+def community_nickname(body: Nickname, user: UserEmail) -> dict:
+    return community.set_nickname(user, body.nickname)
+
+
+@app.post("/api/community/redeem")
+def community_redeem(body: Redeem, user: UserEmail) -> dict:
+    """用奖励点兑换高级版折扣券。"""
+    return community.redeem(user, body.percent)
+
+
+@app.get("/api/community/posts")
+def community_posts(
+    user: UserEmail, which: Literal["open", "closed", "mine", "answered"] = "open"
+) -> dict:
+    return {"posts": community.list_posts(user, which)}
+
+
+@app.post("/api/community/posts")
+def community_create(body: NewPost, user: UserEmail) -> dict:
+    """发起求测：分享起局时间、地点设置和问题。时间和地点按排盘接口同样检查。"""
+    s = body.settings
+    lon = None
+    if s.trueSolar:
+        try:
+            lon = float(s.longitude)
+        except ValueError:
+            raise HTTPException(422, "启用真太阳时需要经度") from None
+    params = ChartParams(time=datetime.fromisoformat(body.time), longitude=lon, tz=s.tz,
+                         true_solar=s.trueSolar, day_start=s.dayStart, year_by=s.yearBy)
+    params.check()
+    return community.create(user, body.question, body.time, s.model_dump())
+
+
+@app.get("/api/community/posts/{post_id}")
+def community_post(post_id: PostId, user: UserEmail) -> dict:
+    return community.get(user, post_id)
+
+
+@app.delete("/api/community/posts/{post_id}")
+def community_delete(post_id: PostId, user: UserEmail) -> dict:
+    community.delete_post(user, post_id)
+    return {"ok": True}
+
+
+@app.post("/api/community/posts/{post_id}/answers")
+def community_answer(post_id: PostId, body: NewAnswer, user: UserEmail) -> dict:
+    return community.answer(user, post_id, body.text)
+
+
+@app.delete("/api/community/posts/{post_id}/answers/{answer_id}")
+def community_delete_answer(post_id: PostId, answer_id: AnswerId, user: UserEmail) -> dict:
+    return community.delete_answer(user, post_id, answer_id)
+
+
+@app.put("/api/community/posts/{post_id}/answers/{answer_id}/stars")
+def community_rate(post_id: PostId, answer_id: AnswerId, body: Rating, user: UserEmail) -> dict:
+    return community.rate(user, post_id, answer_id, body.stars)
+
+
+@app.post("/api/community/posts/{post_id}/close")
+def community_close(post_id: PostId, user: UserEmail) -> dict:
+    """结帖：评分最高的预测得奖励点。"""
+    return community.close(user, post_id)
+
+
+CouponId = Annotated[str, Path(pattern=r"^[0-9a-f]{8}$")]
+
+
+@app.post("/api/admin/accounts/{email}/coupons/{coupon_id}/use", dependencies=[Depends(require_admin)])
+def admin_use_coupon(email: Email, coupon_id: CouponId) -> dict:
+    """给用户升级高级版时，把他的折扣券标为已用。"""
+    community.use_coupon(email.lower(), coupon_id)
     return {"ok": True}

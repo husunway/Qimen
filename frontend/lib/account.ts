@@ -26,6 +26,8 @@ export type AccountRow = {
   created: string;
   note: string;
   from_env: boolean; // 在环境变量 ALLOWED_EMAILS 名单里
+  points: number; // 求测奖励点
+  coupons: { id: string; percent: number; created: string }[]; // 未用的高级版折扣券
 };
 
 export const ACCOUNT_CHANGED = "qimen:account-changed";
@@ -63,6 +65,9 @@ export const setPlan = (email: string, plan: PlanId, note?: string) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(note === undefined ? { plan } : { plan, note }),
   });
+
+export const markCouponUsed = (email: string, couponId: string) =>
+  call<{ ok: true }>(`/api/admin/accounts/${encodeURIComponent(email)}/coupons/${couponId}/use`, { method: "POST" });
 
 export const removeAccount = (email: string) =>
   call<{ ok: true }>(`/api/admin/accounts/${encodeURIComponent(email)}`, { method: "DELETE" });

@@ -58,6 +58,12 @@ class Account:
     month: str = ""  # 用量所在的月份，如 2026-12
     ai_used: int = 0
     note: str = ""  # 管理员备注
+    # 求测社区（community.py）
+    nickname: str = ""  # 社区里显示的名字；空则用 default_nickname
+    points: int = 0  # 可用的奖励点
+    earned: int = 0  # 累计获得的奖励点
+    rewards: list = field(default_factory=list)  # 已发过奖励的 "帖子id/回答id"，防止重复发
+    coupons: list = field(default_factory=list)  # 兑换的高级版折扣券
 
     def used_this_month(self) -> int:
         return self.ai_used if self.month == this_month() else 0
@@ -267,6 +273,8 @@ class AccountRow:
     created: str
     note: str
     from_env: bool  # 在 ALLOWED_EMAILS 名单里（删掉账户也还能登录）
+    points: int = 0
+    coupons: list = field(default_factory=list)  # 未使用的折扣券
 
 
 def list_accounts() -> list[AccountRow]:
@@ -283,6 +291,8 @@ def list_accounts() -> list[AccountRow]:
             created=account.created,
             note=account.note,
             from_env=email in env_emails(),
+            points=account.points,
+            coupons=[c for c in account.coupons if not c.get("used")],
         ))
     return rows
 

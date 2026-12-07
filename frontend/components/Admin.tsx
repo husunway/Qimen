@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  fetchAccount, listAccounts, removeAccount, setPlan, type AccountRow, type Plan, type PlanId,
+  fetchAccount, listAccounts, markCouponUsed, removeAccount, setPlan, type AccountRow, type Plan, type PlanId,
 } from "@/lib/account";
 
 type Data = { accounts: AccountRow[]; plans: Record<PlanId, Plan> };
@@ -146,6 +146,7 @@ export function Admin() {
                 <th>订阅</th>
                 <th>本月 AI</th>
                 <th>已存</th>
+                <th>奖励点 / 折扣券</th>
                 <th>备注</th>
                 <th />
               </tr>
@@ -178,6 +179,26 @@ export function Admin() {
                     </td>
                     <td className={a.records >= plan.records ? "over" : ""}>
                       {a.records}/{plan.records}
+                    </td>
+                    <td>
+                      {a.points}
+                      {a.coupons.map((c) => (
+                        <span key={c.id} className="coupon">
+                          {" "}
+                          {c.percent}% 券 {c.id}{" "}
+                          <button
+                            type="button"
+                            className="link"
+                            disabled={busy !== null}
+                            onClick={() =>
+                              confirm(`已按 ${c.percent}% 折扣给 ${a.email} 升级高级版？券 ${c.id} 将标为已用。`) &&
+                              run(a.email, () => markCouponUsed(a.email, c.id))
+                            }
+                          >
+                            标记已用
+                          </button>
+                        </span>
+                      ))}
                     </td>
                     <td>
                       <input
@@ -214,7 +235,7 @@ export function Admin() {
         </div>
       )}
       <p className="hint">
-        AI 次数按北京时间自然月计，每月 1 日清零；分析出错或中途停止的不计。降级后已存超过上限的记录保留，只是不能再存新的。
+        用户用求测奖励点兑换的高级版折扣券列在“奖励点 / 折扣券”栏：按折扣价把他升到高级版后，点“标记已用”。AI 次数按北京时间自然月计，每月 1 日清零；分析出错或中途停止的不计。降级后已存超过上限的记录保留，只是不能再存新的。
       </p>
     </section>
   );

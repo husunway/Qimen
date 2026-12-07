@@ -502,3 +502,35 @@ i.ru { background: var(--fire); }
 @media (max-width: 420px) {
   .al-yiji, .al-hours { grid-template-columns: 1fr; }
 }
+
+/* 求测社区 */
+.community { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; }
+.cm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.cm-actions { display: flex; align-items: center; gap: 14px; }
+.cm-actions button:not(.link) { width: auto; padding: 0 16px; }
+.community .refresh { justify-self: end; }
+.cm-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cm-list button { display: grid; gap: 2px; justify-items: start; padding: 8px 10px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.cm-post, .cm-points, .cm-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.cm-post > button.link, .cm-points > button.link { justify-self: start; }
+.cm-post h2, .cm-form h2, .cm-points h2 { font: 700 20px/1.4 var(--serif); overflow-wrap: anywhere; white-space: pre-wrap; }
+.cm-answers { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cm-answers li { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.cm-answers li.lead { border-color: var(--accent); }
+.cm-answers li > button.link { justify-self: start; font-size: 13px; }
+.cm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.cm-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.cm-stars { display: inline-flex; gap: 2px; color: #c8901a; letter-spacing: 1px; }
+.cm-stars button { width: 30px; min-height: 30px; padding: 0; font-size: 18px; color: #c8901a; background: none; border: 0; }
+.cm-reward { padding: 0 8px; font-size: 12px; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; }
+.cm-close { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.cm-close button { width: auto; padding: 0 20px; }
+.cm-nick { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.cm-nick .field { flex: 1 1 200px; }
+.cm-nick button { width: auto; padding: 0 16px; }
+.cm-points .buttons { flex-wrap: wrap; }
+.cm-points .buttons button { flex: 1 1 140px; padding: 0 12px; }
+.cm-coupons { margin: 0; padding-left: 18px; line-height: 1.8; }
+.cm-coupons .used { color: var(--muted); text-decoration: line-through; }
+.ok { color: #2f7a43; }
+.admin-table .coupon { white-space: nowrap; }

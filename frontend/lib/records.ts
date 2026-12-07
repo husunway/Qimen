@@ -6,6 +6,7 @@
 import { accountChanged } from "./account";
 import type { Asker } from "./analysis";
 import type { Chart, Settings } from "./yinpan";
+import { tr } from "./i18n";
 
 export type SavedReport = {
   version: 1;
@@ -35,17 +36,17 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
   try {
     res = await fetch(`/api/records${path}`, init);
   } catch {
-    throw new RecordError("网络连接失败，请重试。", 0);
+    throw new RecordError(tr("网络连接失败，请重试。", "Network error. Please try again."), 0);
   }
   if (res.ok) return res;
-  let message = "历史记录出错，请稍后再试。";
+  let message = tr("历史记录出错，请稍后再试。", "History error. Please try again later.");
   try {
     const detail = (await res.json()).detail;
     if (typeof detail === "string") message = detail;
   } catch {
     // 非 JSON 响应
   }
-  if (res.status === 401) message = "登录已过期，请重新登录。";
+  if (res.status === 401) message = tr("登录已过期，请重新登录。", "Your session has expired. Please sign in again.");
   throw new RecordError(message, res.status);
 }
 
@@ -73,7 +74,7 @@ export async function listRecords(): Promise<HistoryEntry[]> {
 export async function loadRecord(id: string): Promise<SavedReport> {
   const data = await (await call(`/${encodeURIComponent(id)}`)).json().catch(() => null);
   if (data?.version !== 1 || !data.chart?.plate || typeof data.text !== "string" || !data.settings || !data.asker) {
-    throw new RecordError("这份记录已损坏。", 0);
+    throw new RecordError(tr("这份记录已损坏。", "This record is damaged."), 0);
   }
   return data as SavedReport;
 }

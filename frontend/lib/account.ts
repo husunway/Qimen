@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 /**
  * 订阅与用量：/api/account 给当前账号；/api/admin/* 只有管理员能用。
  * AI 分析结束、存或删记录后广播 ACCOUNT_CHANGED，用量显示随之刷新。
@@ -38,18 +39,18 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(path, init);
   } catch {
-    throw new Error("网络连接失败，请重试。");
+    throw new Error(tr("网络连接失败，请重试。", "Network error. Please try again."));
   }
   if (!res.ok) {
-    let message = "账户服务出错，请稍后再试。";
+    let message = tr("账户服务出错，请稍后再试。", "Account service error. Please try again later.");
     try {
       const detail = (await res.json()).detail;
       if (typeof detail === "string") message = detail;
     } catch {
       // 非 JSON 响应
     }
-    if (res.status === 401) message = "登录已过期，请重新登录。";
-    if (res.status === 422 && path.startsWith("/api/admin/accounts/")) message = "邮箱或订阅无效，请检查。";
+    if (res.status === 401) message = tr("登录已过期，请重新登录。", "Your session has expired. Please sign in again.");
+    if (res.status === 422 && path.startsWith("/api/admin/accounts/")) message = tr("邮箱或订阅无效，请检查。", "Invalid email or plan. Please check.");
     throw new Error(message);
   }
   return res.json();

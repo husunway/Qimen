@@ -5,23 +5,24 @@ import {
   answerPost, closePost, createPost, deleteAnswer, deletePost, fetchProfile, getPost, leaders, listPosts,
   placeText, rateAnswer, redeem, setNickname, type Post, type PostSummary, type Profile, type Which,
 } from "@/lib/community";
+import { getLang, useT } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 import { chartUrl, type Chart, type Settings } from "@/lib/yinpan";
 import { PlateView } from "./PlateView";
 import { Summary, yinJu } from "./Summary";
 
-const LISTS: [Which, string][] = [
-  ["open", "待预测"],
-  ["closed", "已结帖"],
-  ["mine", "我发起的"],
-  ["answered", "我预测过的"],
+const LISTS: [Which, string, string][] = [
+  ["open", "待预测", "Open"],
+  ["closed", "已结帖", "Closed"],
+  ["mine", "我发起的", "Mine"],
+  ["answered", "我预测过的", "Answered"],
 ];
 
 const local = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
-    : d.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    : d.toLocaleString(getLang() === "en" ? "en-CA" : "zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 };
 
 type View = { kind: "list" } | { kind: "new" } | { kind: "post"; id: string } | { kind: "points" };
@@ -39,6 +40,7 @@ export function Community({ time, settings, onOpen }: Props) {
   const [which, setWhich] = useState<Which>("open");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState("");
+  const t = useT();
 
   const loadProfile = useCallback(() => {
     fetchProfile().then(setProfile, (e: Error) => setError(e.message));
@@ -52,19 +54,19 @@ export function Community({ time, settings, onOpen }: Props) {
   };
 
   return (
-    <section className="community" aria-label="求测社区">
+    <section className="community" aria-label={t("求测社区", "Community")}>
       <div className="cm-bar">
         {profile && (
           <span>
-            我是 <b>{profile.nickname}</b> · 奖励点 <b>{profile.points}</b>
+            {t("我是 ", "I'm ")}<b>{profile.nickname}</b>{t(" · 奖励点 ", " · points ")}<b>{profile.points}</b>
           </span>
         )}
         <span className="cm-actions">
           <button type="button" className="link" onClick={() => go({ kind: "points" })}>
-            奖励点与兑换
+            {t("奖励点与兑换", "Points & rewards")}
           </button>
           <button type="button" onClick={() => go({ kind: "new" })}>
-            发起求测
+            {t("发起求测", "Ask a question")}
           </button>
         </span>
       </div>
@@ -72,8 +74,8 @@ export function Community({ time, settings, onOpen }: Props) {
 
       {view.kind === "list" && (
         <>
-          <div className="cx-gates" role="radiogroup" aria-label="求测列表">
-            {LISTS.map(([id, name]) => (
+          <div className="cx-gates" role="radiogroup" aria-label={t("求测列表", "Questions")}>
+            {LISTS.map(([id, zh, en]) => (
               <button
                 key={id}
                 type="button"
@@ -82,7 +84,7 @@ export function Community({ time, settings, onOpen }: Props) {
                 className={which === id ? "active" : ""}
                 onClick={() => setWhich(id)}
               >
-                {name}
+                {t(zh, en)}
               </button>
             ))}
           </div>
@@ -117,10 +119,10 @@ export function Community({ time, settings, onOpen }: Props) {
 
       {profile && (
         <p className="hint">
-          规则：求测人给每条预测打 1～5 星，结帖时评分最高（不低于 {profile.rules.min_stars} 星）的预测得{" "}
-          {profile.rules.reward} 个奖励点，并列都得。{profile.rules.points_per_10} 点换高级版 10% 折扣，最多{" "}
-          {Math.max(...profile.rules.discounts)}%。每人最多同时 {profile.rules.max_open} 个未结帖的求测。
-          其他人只看到你的昵称、问题、起局时间和地点，看不到邮箱。预测仅供参考。
+          {t(
+            `规则：求测人给每条预测打 1～5 星，结帖时评分最高（不低于 ${profile.rules.min_stars} 星）的预测得 ${profile.rules.reward} 个奖励点，并列都得。${profile.rules.points_per_10} 点换高级版 10% 折扣，最多 ${Math.max(...profile.rules.discounts)}%。每人最多同时 ${profile.rules.max_open} 个未结帖的求测。其他人只看到你的昵称、问题、起局时间和地点，看不到邮箱。预测仅供参考。`,
+            `Rules: the asker rates each answer 1–5 stars. When the question closes, the top-rated answers (at least ${profile.rules.min_stars} stars) earn ${profile.rules.reward} points each, ties included. ${profile.rules.points_per_10} points buy a 10% Premium discount, up to ${Math.max(...profile.rules.discounts)}%. Each person can have up to ${profile.rules.max_open} open questions. Others see only your nickname, question, chart time and place, never your email. Answers are for reference only.`,
+          )}
         </p>
       )}
     </section>
@@ -130,6 +132,7 @@ export function Community({ time, settings, onOpen }: Props) {
 function PostList({ which, onOpen }: { which: Which; onOpen: (id: string) => void }) {
   const [state, setState] = useState<{ which: Which; posts: PostSummary[] | null; error: string } | null>(null);
   const [tick, setTick] = useState(0);
+  const t = useT();
 
   useEffect(() => {
     let cancelled = false;
@@ -142,17 +145,19 @@ function PostList({ which, onOpen }: { which: Which; onOpen: (id: string) => voi
     };
   }, [which, tick]);
 
-  if (!state || state.which !== which) return <p className="hint" role="status">正在读取……</p>;
+  if (!state || state.which !== which) return <p className="hint" role="status">{t("正在读取……", "Loading…")}</p>;
   if (state.error) return <p className="error" role="alert">{state.error}</p>;
   const posts = state.posts ?? [];
   return (
     <>
       <button type="button" className="link refresh" onClick={() => setTick(tick + 1)}>
-        刷新
+        {t("刷新", "Refresh")}
       </button>
       {posts.length === 0 ? (
         <p className="hint">
-          {which === "open" ? "现在没有待预测的求测。点“发起求测”分享你的盘和问题。" : "这里还没有内容。"}
+          {which === "open"
+            ? t("现在没有待预测的求测。点“发起求测”分享你的盘和问题。", "No open questions right now. Tap “Ask a question” to share your chart and question.")
+            : t("这里还没有内容。", "Nothing here yet.")}
         </p>
       ) : (
         <ul className="cm-list">
@@ -161,8 +166,8 @@ function PostList({ which, onOpen }: { which: Which; onOpen: (id: string) => voi
               <button type="button" onClick={() => onOpen(p.id)}>
                 <b>{p.question}</b>
                 <span className="hint">
-                  {p.mine ? "我" : p.nickname} · {local(p.created)} · {p.answers} 条预测
-                  {p.status === "closed" && " · 已结帖"}
+                  {p.mine ? t("我", "me") : p.nickname} · {local(p.created)} · {t(`${p.answers} 条预测`, `${p.answers} answers`)}
+                  {p.status === "closed" && t(" · 已结帖", " · closed")}
                 </span>
               </button>
             </li>
@@ -185,6 +190,7 @@ function NewPost({
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const t = useT();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -200,51 +206,57 @@ function NewPost({
 
   return (
     <form className="cm-form" onSubmit={submit}>
-      <h2>发起求测</h2>
+      <h2>{t("发起求测", "Ask a question")}</h2>
       <p>
-        分享当前的盘：起局 <b>{time.replace("T", " ")}</b>，{placeText(settings)}。
+        {t("分享当前的盘：起局 ", "Share the current chart: cast ")}<b>{time.replace("T", " ")}</b>, {placeText(settings)}.
         <br />
-        <span className="hint">要换时间或地点，先到“阴盘”页调好再回来。不会分享姓名、出生年等个人信息。</span>
+        <span className="hint">
+          {t(
+            "要换时间或地点，先到“阴盘”页调好再回来。不会分享姓名、出生年等个人信息。",
+            "To change the time or place, set it on the Yin chart tab first, then come back. Your name, birth year and other personal details aren't shared.",
+          )}
+        </span>
       </p>
       <label className="field">
-        问题（4～1000 字）
+        {t("问题（4～1000 字）", "Question (4–1000 characters)")}
         <textarea
           required
           minLength={4}
           maxLength={1000}
           rows={4}
           value={question}
-          placeholder="例如：这次面试能否通过？请说明用神和依据。"
+          placeholder={t("例如：这次面试能否通过？请说明用神和依据。", "For example: will I pass this interview? Please explain the signifiers and your reasoning.")}
           onChange={(e) => setQuestion(e.target.value)}
         />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="buttons">
         <button type="submit" disabled={busy || question.trim().length < 4}>
-          {busy ? "正在发布……" : "发布"}
+          {busy ? t("正在发布……", "Posting…") : t("发布", "Post")}
         </button>
         <button type="button" onClick={onBack}>
-          取消
+          {t("取消", "Cancel")}
         </button>
       </div>
-      {maxOpen && <p className="hint">每人最多同时 {maxOpen} 个未结帖的求测。</p>}
+      {maxOpen && <p className="hint">{t(`每人最多同时 ${maxOpen} 个未结帖的求测。`, `Up to ${maxOpen} open questions per person.`)}</p>}
     </form>
   );
 }
 
 function Stars({ value, onRate, disabled }: { value: number | null; onRate?: (n: number) => void; disabled?: boolean }) {
+  const t = useT();
   if (!onRate) {
-    return value ? <span className="cm-stars" aria-label={`${value} 星`}>{"★".repeat(value)}{"☆".repeat(5 - value)}</span> : null;
+    return value ? <span className="cm-stars" aria-label={t(`${value} 星`, `${value} stars`)}>{"★".repeat(value)}{"☆".repeat(5 - value)}</span> : null;
   }
   return (
-    <span className="cm-stars" role="radiogroup" aria-label="评分">
+    <span className="cm-stars" role="radiogroup" aria-label={t("评分", "Rating")}>
       {[1, 2, 3, 4, 5].map((n) => (
         <button
           key={n}
           type="button"
           role="radio"
           aria-checked={value === n}
-          aria-label={`${n} 星`}
+          aria-label={t(`${n} 星`, `${n} stars`)}
           disabled={disabled}
           className={value !== null && n <= value ? "on" : ""}
           onClick={() => onRate(n)}
@@ -270,6 +282,7 @@ function PostView({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState("");
+  const t = useT();
 
   useEffect(() => {
     let cancelled = false;
@@ -302,8 +315,8 @@ function PostView({
   if (!post) {
     return (
       <>
-        <button type="button" className="link" onClick={onBack}>‹ 返回列表</button>
-        {error ? <p className="error" role="alert">{error}</p> : <p className="hint" role="status">正在读取……</p>}
+        <button type="button" className="link" onClick={onBack}>{t("‹ 返回列表", "‹ Back to list")}</button>
+        {error ? <p className="error" role="alert">{error}</p> : <p className="hint" role="status">{t("正在读取……", "Loading…")}</p>}
       </>
     );
   }
@@ -315,11 +328,12 @@ function PostView({
 
   return (
     <article className="cm-post">
-      <button type="button" className="link" onClick={onBack}>‹ 返回列表</button>
+      <button type="button" className="link" onClick={onBack}>{t("‹ 返回列表", "‹ Back to list")}</button>
       <h2>{post.question}</h2>
       <p className="hint">
-        {post.mine ? "我" : post.nickname} 发起于 {local(post.created)} · 起局 {post.time.replace("T", " ")} ·{" "}
-        {placeText(post.settings)} · {open ? "待预测" : `已结帖 ${local(post.closed)}`}
+        {post.mine ? t("我", "me") : post.nickname} {t("发起于", "asked")} {local(post.created)} · {t("起局", "cast")}{" "}
+        {post.time.replace("T", " ")} · {placeText(post.settings)} ·{" "}
+        {open ? t("待预测", "open") : t(`已结帖 ${local(post.closed)}`, `closed ${local(post.closed)}`)}
       </p>
 
       {chart.error && <p className="error">{chart.error}</p>}
@@ -331,25 +345,25 @@ function PostView({
       )}
       <p>
         <button type="button" className="link" onClick={() => onOpen(post.time, post.settings)}>
-          在阴盘页打开这个盘（看详解、做 AI 分析）
+          {t("在阴盘页打开这个盘（看详解、做 AI 分析）", "Open this chart on the Yin chart tab (details, AI reading)")}
         </button>
       </p>
 
-      <h3>预测（{post.answers.length}）</h3>
-      {post.answers.length === 0 && <p className="hint">还没有人预测。</p>}
+      <h3>{t("预测", "Answers")} ({post.answers.length})</h3>
+      {post.answers.length === 0 && <p className="hint">{t("还没有人预测。", "No answers yet.")}</p>}
       <ul className="cm-answers">
         {post.answers.map((a) => (
           <li key={a.id} className={(open ? top.has(a.id) : a.rewarded > 0) ? "lead" : ""}>
             <p className="cm-meta">
-              <b>{a.mine ? "我" : a.nickname}</b>
+              <b>{a.mine ? t("我", "me") : a.nickname}</b>
               <span className="hint">{local(a.created)}</span>
               {post.mine && open ? (
                 <Stars value={a.stars} disabled={busy} onRate={(n) => run(() => rateAnswer(post.id, a.id, n))} />
               ) : (
                 <Stars value={a.stars} />
               )}
-              {a.rewarded > 0 && <span className="cm-reward">+{a.rewarded} 奖励点</span>}
-              {open && top.has(a.id) && <span className="hint">目前最高</span>}
+              {a.rewarded > 0 && <span className="cm-reward">+{a.rewarded}{t(" 奖励点", " points")}</span>}
+              {open && top.has(a.id) && <span className="hint">{t("目前最高", "top so far")}</span>}
             </p>
             <p className="cm-text">{a.text}</p>
             {(post.admin || (a.mine && open && !a.stars)) && (
@@ -357,9 +371,9 @@ function PostView({
                 type="button"
                 className="link"
                 disabled={busy}
-                onClick={() => confirm("删除这条预测？") && run(() => deleteAnswer(post.id, a.id))}
+                onClick={() => confirm(t("删除这条预测？", "Delete this answer?")) && run(() => deleteAnswer(post.id, a.id))}
               >
-                删除
+                {t("删除", "Delete")}
               </button>
             )}
           </li>
@@ -375,7 +389,7 @@ function PostView({
           }}
         >
           <label className="field">
-            我的预测（10～2000 字，写明用神和依据）
+            {t("我的预测（10～2000 字，写明用神和依据）", "My answer (10–2000 characters; give the signifiers and your reasoning)")}
             <textarea
               required
               minLength={10}
@@ -386,26 +400,33 @@ function PostView({
             />
           </label>
           <button type="submit" disabled={busy || text.trim().length < 10}>
-            提交预测
+            {t("提交预测", "Submit answer")}
           </button>
         </form>
       )}
       {open && post.mine && (
         <div className="cm-close">
           <p className="hint">
-            给每条预测打星；结帖后评分最高（不低于 {minStars} 星）的预测得 {reward} 个奖励点，结帖后不能再改。
+            {t(
+              `给每条预测打星；结帖后评分最高（不低于 ${minStars} 星）的预测得 ${reward} 个奖励点，结帖后不能再改。`,
+              `Rate each answer. When you close, the top-rated answers (at least ${minStars} stars) earn ${reward} points; ratings can't change after closing.`,
+            )}
           </p>
           <button
             type="button"
             disabled={busy || (post.answers.length > 0 && !anyRated)}
             onClick={() =>
-              confirm(post.answers.length ? "结帖并发放奖励点？结帖后不能再评分。" : "没有人预测，确定结帖？") &&
+              confirm(
+                post.answers.length
+                  ? t("结帖并发放奖励点？结帖后不能再评分。", "Close and award points? Ratings can't change afterwards.")
+                  : t("没有人预测，确定结帖？", "No one has answered. Close anyway?"),
+              ) &&
               void run(() => closePost(post.id)).then((ok) => ok && onChanged())
             }
           >
-            结帖
+            {t("结帖", "Close")}
           </button>
-          {post.answers.length > 0 && !anyRated && <span className="hint"> 请先评分</span>}
+          {post.answers.length > 0 && !anyRated && <span className="hint">{t(" 请先评分", " Rate first")}</span>}
         </div>
       )}
       {(post.admin || (post.mine && post.answers.length === 0)) && (
@@ -414,9 +435,12 @@ function PostView({
             type="button"
             className="link"
             disabled={busy}
-            onClick={() => confirm("删除这个求测？") && void run(() => deletePost(post.id).then(() => null)).then((ok) => ok && onBack())}
+            onClick={() =>
+              confirm(t("删除这个求测？", "Delete this question?")) &&
+              void run(() => deletePost(post.id).then(() => null)).then((ok) => ok && onBack())
+            }
           >
-            删除求测
+            {t("删除求测", "Delete question")}
           </button>
         </p>
       )}
@@ -431,6 +455,7 @@ function Points({ profile, onProfile, onBack }: { profile: Profile; onProfile: (
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const { rules } = profile;
   const cost = (percent: number) => (percent / 10) * rules.points_per_10;
+  const t = useT();
 
   async function run(action: () => Promise<Profile>, done: string) {
     setBusy(true);
@@ -447,57 +472,61 @@ function Points({ profile, onProfile, onBack }: { profile: Profile; onProfile: (
 
   return (
     <section className="cm-points">
-      <button type="button" className="link" onClick={onBack}>‹ 返回列表</button>
-      <h2>奖励点与兑换</h2>
+      <button type="button" className="link" onClick={onBack}>{t("‹ 返回列表", "‹ Back to list")}</button>
+      <h2>{t("奖励点与兑换", "Points & rewards")}</h2>
       <p>
-        现有 <b>{profile.points}</b> 点，累计获得 {profile.earned} 点。
+        {t("现有 ", "You have ")}<b>{profile.points}</b>
+        {t(` 点，累计获得 ${profile.earned} 点。`, ` points; ${profile.earned} earned in total.`)}
       </p>
 
       <form
         className="cm-nick"
         onSubmit={(e) => {
           e.preventDefault();
-          void run(() => setNickname(nickname.trim()), "昵称已更新。以后的求测和预测用新昵称。");
+          void run(() => setNickname(nickname.trim()), t("昵称已更新。以后的求测和预测用新昵称。", "Nickname updated. New questions and answers will use it."));
         }}
       >
         <label className="field">
-          昵称（2～16 字，其他人看到的名字）
+          {t("昵称（2～16 字，其他人看到的名字）", "Nickname (2–16 characters, what others see)")}
           <input value={nickname} maxLength={16} onChange={(e) => setNick(e.target.value)} />
         </label>
         <button type="submit" disabled={busy || nickname.trim() === profile.nickname || nickname.trim().length < 2}>
-          保存
+          {t("保存", "Save")}
         </button>
       </form>
 
-      <h3>兑换高级版折扣券</h3>
+      <h3>{t("兑换高级版折扣券", "Redeem a Premium discount coupon")}</h3>
       <div className="buttons">
         {rules.discounts.map((p) => (
           <button
             key={p}
             type="button"
             disabled={busy || profile.points < cost(p)}
-            onClick={() => confirm(`用 ${cost(p)} 点兑换一张高级版 ${p}% 折扣券？`) && void run(() => redeem(p), "兑换成功。")}
+            onClick={() =>
+              confirm(t(`用 ${cost(p)} 点兑换一张高级版 ${p}% 折扣券？`, `Spend ${cost(p)} points on a ${p}% Premium discount coupon?`)) &&
+              void run(() => redeem(p), t("兑换成功。", "Redeemed."))
+            }
           >
-            {p}% 折扣 · {cost(p)} 点
+            {t(`${p}% 折扣 · ${cost(p)} 点`, `${p}% off · ${cost(p)} points`)}
           </button>
         ))}
       </div>
       {message && <p className={message.error ? "error" : "ok"} role={message.error ? "alert" : "status"}>{message.text}</p>}
 
-      <h3>我的折扣券</h3>
+      <h3>{t("我的折扣券", "My coupons")}</h3>
       {profile.coupons.length === 0 ? (
-        <p className="hint">还没有折扣券。</p>
+        <p className="hint">{t("还没有折扣券。", "No coupons yet.")}</p>
       ) : (
         <ul className="cm-coupons">
           {[...profile.coupons].reverse().map((c) => (
             <li key={c.id} className={c.used ? "used" : ""}>
-              <b>高级版 {c.percent}% 折扣</b> · 券号 {c.id} · {local(c.created)}
-              {c.used ? ` · 已于 ${local(c.used_at)} 使用` : " · 未使用"}
+              <b>{t(`高级版 ${c.percent}% 折扣`, `Premium ${c.percent}% off`)}</b> · {t("券号", "code")} {c.id} · {local(c.created)}
+              {c.used ? t(` · 已于 ${local(c.used_at)} 使用`, ` · used ${local(c.used_at)}`) : t(" · 未使用", " · unused")}
             </li>
           ))}
         </ul>
       )}
-      <p className="hint">升级高级版时把券号告诉管理员，按折扣价升级后管理员会把券标为已用。</p>
+      <p className="hint">{t("升级高级版时把券号告诉管理员，按折扣价升级后管理员会把券标为已用。", "When upgrading to Premium, give the admin your coupon code; after upgrading at the discount, the admin marks it used.")}</p>
     </section>
   );
 }

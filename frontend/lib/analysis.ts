@@ -1,5 +1,6 @@
 import { accountChanged } from "./account";
 import type { Settings } from "./yinpan";
+import { tr } from "./i18n";
 
 export type Asker = {
   question: string;
@@ -29,10 +30,10 @@ async function errorMessage(res: Response): Promise<string> {
   } catch {
     // 非 JSON 响应
   }
-  if (res.status === 401) return "登录已过期，请重新登录。";
-  if (res.status === 403) return detail || "这个账号没有使用 AI 分析的权限，请退出后换授权的账号。";
-  if (res.status === 422) return "输入有误，请检查问题、出生年和起局时间。";
-  return detail || "AI 分析服务暂时不可用，请稍后再试。";
+  if (res.status === 401) return tr("登录已过期，请重新登录。", "Your session has expired. Please sign in again.");
+  if (res.status === 403) return detail || tr("这个账号没有使用 AI 分析的权限，请退出后换授权的账号。", "This account can't use AI analysis. Sign out and use an authorized account.");
+  if (res.status === 422) return tr("输入有误，请检查问题、出生年和起局时间。", "Invalid input. Check the question, birth year and chart time.");
+  return detail || tr("AI 分析服务暂时不可用，请稍后再试。", "AI analysis is temporarily unavailable. Please try again later.");
 }
 
 /** 逐个产出服务端事件；HTTP 错误抛出可以直接显示的 Error */
@@ -83,8 +84,8 @@ export async function* streamAnalysis(
 
 /** 文件名：奇门阴盘_YYYYMMDD_HHMM_所问之事 */
 export function reportName(time: string, question: string): string {
-  const topic = question.replace(/[\s\p{P}\p{S}]/gu, "").slice(0, 6) || "问事";
-  return `奇门阴盘_${time.slice(0, 10).replaceAll("-", "")}_${time.slice(11, 16).replace(":", "")}_${topic}`;
+  const topic = question.replace(/[\s\p{P}\p{S}]/gu, "").slice(0, 6) || tr("问事", "question");
+  return `${tr("奇门阴盘", "QiMen")}_${time.slice(0, 10).replaceAll("-", "")}_${time.slice(11, 16).replace(":", "")}_${topic}`;
 }
 
 /** 报告连同页面样式拼成一个独立的 HTML 文档，去掉页面上的按钮和状态提示 */

@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import { LAYOUT } from "@/lib/palaces";
 import type { Plate } from "@/lib/yinpan";
 
@@ -16,9 +17,10 @@ function Figure({ lines }: { lines: string }) {
 /** 每宫以九星本宫为上卦、八门本宫为下卦所成的卦 */
 export function GuaGrid({ plate }: { plate: Plate }) {
   const byPalace = new Map(plate.palaces.map((p) => [p.palace, p]));
+  const t = useT();
   return (
     <>
-      <section className="plate" aria-label="宫位卦象盘">
+      <section className="plate" aria-label={t("宫位卦象盘", "Palace hexagrams")}>
         {LAYOUT.map((n) => {
           const p = byPalace.get(n);
           if (!p) {
@@ -29,7 +31,7 @@ export function GuaGrid({ plate }: { plate: Plate }) {
             );
           }
           return (
-            <div key={n} className="gua-cell" role="group" aria-label={`${p.name}${n}宫`}>
+            <div key={n} className="gua-cell" role="group" aria-label={t(`${p.name}${n}宫`, `${p.name} palace ${n}`)}>
               <span className="palace-name">{p.name}{n}</span>
               <div className="gua-body">
                 <Figure lines={p.gua.lines} />
@@ -44,7 +46,7 @@ export function GuaGrid({ plate }: { plate: Plate }) {
         })}
       </section>
       <div className="legend">
-        <p>每宫以九星为上卦、八门为下卦，各取其本宫之卦。天禽随天芮，取坤。</p>
+        <p>{t("每宫以九星为上卦、八门为下卦，各取其本宫之卦。天禽随天芮，取坤。", "Each palace forms a hexagram: the upper trigram is the home palace of its star (九星), the lower that of its gate (八门). 天禽 follows 天芮 and takes 坤.")}</p>
       </div>
     </>
   );

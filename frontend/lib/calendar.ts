@@ -5,6 +5,9 @@
 import { appAddToCalendar, inApp } from "./app";
 import { toInstant } from "./zone";
 import type { ChuxingHour } from "./yinpan";
+import { directionEn, PATTERN_EN } from "./chuxingEn";
+import { tr } from "./i18n";
+import { GATE_EN } from "./terms";
 
 const HOUR = 3_600_000;
 
@@ -39,13 +42,24 @@ function fold(line: string): string {
 }
 
 export const eventTitle = (h: ChuxingHour) =>
-  `吉时·${h.gate}门 ${h.direction}${h.score === null ? "" : ` ${h.score}分`}（${h.hour}时）`;
+  tr(
+    `吉时·${h.gate}门 ${h.direction}${h.score === null ? "" : ` ${h.score}分`}（${h.hour}时）`,
+    `Lucky hour · ${h.gate}门 ${GATE_EN[h.gate]} gate, ${directionEn(h.direction)}${h.score === null ? "" : `, ${h.score} pts`} (${h.hour} hour)`,
+  );
 
 export function eventDetails(h: ChuxingHour): string {
-  const lines = [h.hint, `${h.gate}门落${h.gua}宫 · ${h.star} · ${h.god} · 天盘${h.stems[0]}、地盘${h.stems[1]}`];
-  if (h.patterns.length) lines.push(`吉格：${h.patterns.map((p) => p.name).join("、")}`);
-  if (h.seal) lines.push(`出门前用剑指向${h.direction}写 ${h.seal}`);
-  lines.push("以上为传统术数参考。");
+  const lines = [
+    h.hint,
+    tr(
+      `${h.gate}门落${h.gua}宫 · ${h.star} · ${h.god} · 天盘${h.stems[0]}、地盘${h.stems[1]}`,
+      `${h.gate}门 in ${h.gua} · ${h.star} · ${h.god} · heaven ${h.stems[0]}, earth ${h.stems[1]}`,
+    ),
+  ];
+  if (h.patterns.length) {
+    lines.push(tr(`吉格：${h.patterns.map((p) => p.name).join("、")}`, `Patterns: ${h.patterns.map((p) => `${p.name} (${PATTERN_EN[p.name] ?? ""})`).join(", ")}`));
+  }
+  if (h.seal) lines.push(tr(`出门前用剑指向${h.direction}写 ${h.seal}`, `Before leaving, write ${h.seal} toward the ${directionEn(h.direction)} with sword fingers`));
+  lines.push(tr("以上为传统术数参考。", "Traditional divination, for reference only."));
   return lines.join("\n");
 }
 

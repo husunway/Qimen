@@ -22,6 +22,7 @@ from azure.storage.blob import ContentSettings
 from fastapi import HTTPException
 
 from . import accounts, storage
+from .i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -46,14 +47,14 @@ def _new_id() -> str:
 
 def _fail(e: AzureError) -> HTTPException:
     log.warning("community storage error: %s", type(e).__name__)
-    return HTTPException(502, "社区服务暂时出错，请稍后再试")
+    return HTTPException(502, tr("社区服务暂时出错，请稍后再试", "Community service error. Please try again later"))
 
 
 def _require(email: str | None) -> str:
     if email is None:
-        raise HTTPException(403, "求测社区需要登录后使用")
+        raise HTTPException(403, tr("求测社区需要登录后使用", "Sign in to use the community"))
     if not storage.configured():
-        raise HTTPException(503, "求测社区尚未启用：服务器没有配置存储")
+        raise HTTPException(503, tr("求测社区尚未启用：服务器没有配置存储", "The community isn't enabled: the server has no storage configured"))
     return email.lower()
 
 
@@ -88,7 +89,7 @@ def set_nickname(email: str | None, nickname: str) -> dict:
     email = _require(email)
     nickname = nickname.strip()
     if not NICKNAME.fullmatch(nickname):
-        raise HTTPException(422, "昵称 2～16 个字，不能含 @、空格或尖括号")
+        raise HTTPException(422, tr("昵称 2～16 个字，不能含 @、空格或尖括号", "Nicknames are 2–16 characters, without @, spaces or angle brackets"))
 
     def change(a: accounts.Account):
         a.nickname = nickname
@@ -101,12 +102,12 @@ def redeem(email: str | None, percent: int) -> dict:
     """用奖励点换一张高级版折扣券。"""
     email = _require(email)
     if percent not in DISCOUNTS:
-        raise HTTPException(422, f"折扣只能是 {'、'.join(f'{d}%' for d in DISCOUNTS)}")
+        raise HTTPException(422, tr(f"折扣只能是 {'、'.join(f'{d}%' for d in DISCOUNTS)}", f"The discount must be one of {', '.join(f'{d}%' for d in DISCOUNTS)}"))
     cost = percent // 10 * POINTS_PER_10_PERCENT
 
     def take(a: accounts.Account):
         if a.points < cost:
-            raise HTTPException(409, f"奖励点不够：{percent}% 折扣需要 {cost} 点，你有 {a.points} 点")
+            raise HTTPException(409, tr(f"奖励点不够：{percent}% 折扣需要 {cost} 点，你有 {a.points} 点", f"Not enough points: a {percent}% discount needs {cost} points, you have {a.points}"))
         a.points -= cost
         a.coupons.append({
             "id": secrets.token_hex(4), "percent": percent, "points": cost, "plan": "premium",
@@ -124,13 +125,13 @@ def use_coupon(email: str, coupon_id: str) -> None:
         for c in a.coupons:
             if c.get("id") == coupon_id:
                 if c.get("used"):
-                    raise HTTPException(409, "这张券已经用过")
+                    raise HTTPException(409, tr("这张券已经用过", "This coupon has already been used"))
                 c["used"], c["used_at"] = True, _now()
                 return
-        raise HTTPException(404, "没有这张券")
+        raise HTTPException(404, tr("没有这张券", "No such coupon"))
 
     if accounts._read(email)[0] is None:
-        raise HTTPException(404, "没有这个账户")
+        raise HTTPException(404, tr("没有这个账户", "No such account"))
     accounts._update(email, change)
 
 
@@ -155,12 +156,12 @@ def _name(post_id: str) -> str:
 
 def _read(post_id: str) -> tuple[dict, str]:
     if not re.fullmatch(ID_PATTERN.strip("^$"), post_id):
-        raise HTTPException(404, "没有这个求测")
+        raise HTTPException(404, tr("没有这个求测", "No such question"))
     try:
         blob = storage.container().download_blob(_name(post_id))
         return json.loads(blob.readall()), blob.properties.etag
     except ResourceNotFoundError:
-        raise HTTPException(404, "没有这个求测") from None
+        raise HTTPException(404, tr("没有这个求测", "No such question")) from None
     except AzureError as e:
         raise _fail(e) from e
 
@@ -207,7 +208,7 @@ def _update(post_id: str, change) -> dict:
             continue
         except AzureError as e:
             raise _fail(e) from e
-    raise HTTPException(503, "社区服务繁忙，请稍后再试")
+    raise HTTPException(503, tr("社区服务繁忙，请稍后再试", "The community service is busy. Please try again later"))
 
 
 def _summaries() -> list[dict]:
@@ -250,14 +251,14 @@ def list_posts(email: str | None, which: str) -> list[dict]:
     elif which == "answered":
         posts = [p for p in posts[:200] if p["answers"] and any(a["author"] == email for a in _read(p["id"])[0]["answers"])]
     else:
-        raise HTTPException(422, "未知的列表")
+        raise HTTPException(422, tr("未知的列表", "Unknown list"))
     return [{**{k: v for k, v in p.items() if k != "author"}, "mine": p["author"] == email} for p in posts[:100]]
 
 
 def create(email: str | None, question: str, time: str, settings: dict) -> dict:
     email = _require(email)
     if sum(1 for p in _summaries() if p["author"] == email and p["status"] == "open") >= MAX_OPEN_POSTS:
-        raise HTTPException(409, f"你已有 {MAX_OPEN_POSTS} 个未结帖的求测，请先结帖再发起新的")
+        raise HTTPException(409, tr(f"你已有 {MAX_OPEN_POSTS} 个未结帖的求测，请先结帖再发起新的", f"You already have {MAX_OPEN_POSTS} open questions. Close one before asking another"))
     post = {
         "version": 1,
         "id": _new_id(),
@@ -304,11 +305,11 @@ def answer(email: str | None, post_id: str, text: str) -> dict:
 
     def add(post: dict):
         if post["status"] != "open":
-            raise HTTPException(409, "这个求测已经结帖")
+            raise HTTPException(409, tr("这个求测已经结帖", "This question is closed"))
         if post["author"] == email:
-            raise HTTPException(403, "不能预测自己的求测")
+            raise HTTPException(403, tr("不能预测自己的求测", "You can't answer your own question"))
         if any(a["author"] == email for a in post["answers"]):
-            raise HTTPException(409, "你已经预测过这个求测")
+            raise HTTPException(409, tr("你已经预测过这个求测", "You've already answered this question"))
         post["answers"].append({
             "id": secrets.token_hex(4), "author": email, "nickname": nickname, "created": _now(),
             "text": text, "stars": None, "rewarded": 0,
@@ -322,14 +323,14 @@ def rate(email: str | None, post_id: str, answer_id: str, stars: int) -> dict:
 
     def set_stars(post: dict):
         if post["author"] != email:
-            raise HTTPException(403, "只有求测人可以评分")
+            raise HTTPException(403, tr("只有求测人可以评分", "Only the asker can rate answers"))
         if post["status"] != "open":
-            raise HTTPException(409, "已经结帖，不能再改评分")
+            raise HTTPException(409, tr("已经结帖，不能再改评分", "The question is closed; ratings can't change"))
         for a in post["answers"]:
             if a["id"] == answer_id:
                 a["stars"] = stars
                 return
-        raise HTTPException(404, "没有这条预测")
+        raise HTTPException(404, tr("没有这条预测", "No such answer"))
 
     return view(_update(post_id, set_stars), email)
 
@@ -347,11 +348,11 @@ def close(email: str | None, post_id: str) -> dict:
     email = _require(email)
     post, _ = _read(post_id)
     if post["author"] != email:
-        raise HTTPException(403, "只有求测人可以结帖")
+        raise HTTPException(403, tr("只有求测人可以结帖", "Only the asker can close the question"))
     if post["status"] != "open":
-        raise HTTPException(409, "已经结帖")
+        raise HTTPException(409, tr("已经结帖", "Already closed"))
     if post["answers"] and not any(a.get("stars") for a in post["answers"]):
-        raise HTTPException(409, "请先给预测评分再结帖")
+        raise HTTPException(409, tr("请先给预测评分再结帖", "Rate the answers before closing"))
     # 先记点（可重复调用，不会多记），再标结帖：中途失败重试结帖即可
     for a in winners(post):
         _credit(a["author"], f"{post_id}/{a['id']}", REWARD_POINTS)
@@ -373,13 +374,13 @@ def delete_post(email: str | None, post_id: str) -> None:
     post, _ = _read(post_id)
     if not accounts.is_admin(email):
         if post["author"] != email:
-            raise HTTPException(403, "只能删除自己的求测")
+            raise HTTPException(403, tr("只能删除自己的求测", "You can only delete your own questions"))
         if post["answers"]:
-            raise HTTPException(409, "已经有人预测，不能删除；可以结帖")
+            raise HTTPException(409, tr("已经有人预测，不能删除；可以结帖", "Someone has answered, so it can't be deleted; you can close it"))
     try:
         storage.container().delete_blob(_name(post_id))
     except ResourceNotFoundError:
-        raise HTTPException(404, "没有这个求测") from None
+        raise HTTPException(404, tr("没有这个求测", "No such question")) from None
     except AzureError as e:
         raise _fail(e) from e
 
@@ -394,11 +395,11 @@ def delete_answer(email: str | None, post_id: str, answer_id: str) -> dict:
                 continue
             if not accounts.is_admin(email):
                 if a["author"] != email:
-                    raise HTTPException(403, "只能删除自己的预测")
+                    raise HTTPException(403, tr("只能删除自己的预测", "You can only delete your own answers"))
                 if a.get("stars") or post["status"] != "open":
-                    raise HTTPException(409, "已经评分或结帖，不能删除")
+                    raise HTTPException(409, tr("已经评分或结帖，不能删除", "It has been rated or closed and can't be deleted"))
             del post["answers"][i]
             return
-        raise HTTPException(404, "没有这条预测")
+        raise HTTPException(404, tr("没有这条预测", "No such answer"))
 
     return view(_update(post_id, remove), email)

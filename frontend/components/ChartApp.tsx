@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { tr, useT } from "@/lib/i18n";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { useApi } from "@/lib/useApi";
 import { chartUrl, type Chart, type ChuxingGate, type ChuxingPlan, type RemedyReport, type Settings, type YangChart } from "@/lib/yinpan";
@@ -22,18 +23,18 @@ type Query = { time: string; settings: Settings };
 
 // 万年历带着整套黄历数据，单独打包，打开时才加载（联网时会提前下载，断网也能用）
 const loadCalendar = () => import("./Calendar");
-const Calendar = dynamic(loadCalendar, { ssr: false, loading: () => <p className="hint">正在载入万年历……</p> });
+const Calendar = dynamic(loadCalendar, { ssr: false, loading: () => <p className="hint">{tr("正在载入万年历……", "Loading the calendar…")}</p> });
 
 export const TABS = [
-  ["yin", "阴盘"],
-  ["yang", "阳盘"],
-  ["remedy", "化解"],
-  ["chuxing", "出行"],
-  ["calendar", "万年历"],
-  ["community", "求测"],
-  ["ai", "AI 分析"],
-  ["history", "历史"],
-  ["learn", "学习"],
+  ["yin", "阴盘", "Yin chart"],
+  ["yang", "阳盘", "Yang chart"],
+  ["remedy", "化解", "Remedies"],
+  ["chuxing", "出行", "Travel"],
+  ["calendar", "万年历", "Calendar"],
+  ["community", "求测", "Community"],
+  ["ai", "AI 分析", "AI reading"],
+  ["history", "历史", "History"],
+  ["learn", "学习", "Learn"],
 ] as const;
 export type Tab = (typeof TABS)[number][0];
 
@@ -45,9 +46,9 @@ function shiftHours(time: string, hours: number): string {
 }
 
 const LEARN_PAGES = [
-  ["paipan", "阴盘排盘"],
-  ["yongshen", "用神分析"],
-  ["jige", "出行吉格"],
+  ["paipan", "阴盘排盘", "Casting a Yin chart"],
+  ["yongshen", "用神分析", "Reading the signifiers"],
+  ["jige", "出行吉格", "Travel patterns"],
 ] as const;
 type LearnPage = (typeof LEARN_PAGES)[number][0];
 
@@ -57,6 +58,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
   const [tab, setTabState] = useState<Tab>("yin");
   const [gate, setGate] = useState<ChuxingGate>("开"); // 出行诀用哪个门
   const [learnPage, setLearnPage] = useState<LearnPage>("paipan");
+  const t = useT();
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -110,7 +112,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
 
   const usesChart = tab !== "history" && tab !== "learn" && tab !== "calendar" && tab !== "community";
   const error = longitudeMissing
-    ? "请填写经度，或关闭真太阳时。"
+    ? t("请填写经度，或关闭真太阳时。", "Enter a longitude, or turn off true solar time.")
     : tab === "yang"
       ? yang.error
       : tab === "remedy"
@@ -124,8 +126,8 @@ export function ChartApp({ auth }: { auth: Auth }) {
 
   return (
     <>
-      <nav className="tabs" aria-label="功能">
-        {TABS.map(([id, label]) => (
+      <nav className="tabs" aria-label={t("功能", "Sections")}>
+        {TABS.map(([id, zh, en]) => (
           <button
             key={id}
             type="button"
@@ -133,7 +135,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
             aria-current={id === tab ? "page" : undefined}
             onClick={() => setTab(id)}
           >
-            {label}
+            {t(zh, en)}
           </button>
         ))}
       </nav>
@@ -141,7 +143,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
       {usesChart && (
         <div className="controls">
           <label className="field">
-            起局时间（当地钟表时间）
+            {t("起局时间（当地钟表时间）", "Chart time (local clock time)")}
             <input
               type="datetime-local"
               min="1900-01-01T00:00"
@@ -151,9 +153,9 @@ export function ChartApp({ auth }: { auth: Auth }) {
             />
           </label>
           <div className="buttons">
-            <button type="button" onClick={() => setTime(shiftHours(time, -2))}>上一时辰</button>
-            <button type="button" onClick={() => setTime(nowIn(settings.tz))}>现在</button>
-            <button type="button" onClick={() => setTime(shiftHours(time, 2))}>下一时辰</button>
+            <button type="button" onClick={() => setTime(shiftHours(time, -2))}>{t("上一时辰", "Previous hour")}</button>
+            <button type="button" onClick={() => setTime(nowIn(settings.tz))}>{t("现在", "Now")}</button>
+            <button type="button" onClick={() => setTime(shiftHours(time, 2))}>{t("下一时辰", "Next hour")}</button>
           </div>
           <PlaceFields settings={settings} onChange={update} />
         </div>
@@ -163,8 +165,8 @@ export function ChartApp({ auth }: { auth: Auth }) {
 
       {tab === "learn" && (
         <>
-          <div className="cx-gates learn-pages" role="radiogroup" aria-label="学习内容">
-            {LEARN_PAGES.map(([id, name]) => (
+          <div className="cx-gates learn-pages" role="radiogroup" aria-label={t("学习内容", "Lessons")}>
+            {LEARN_PAGES.map(([id, zh, en]) => (
               <button
                 key={id}
                 type="button"
@@ -173,7 +175,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
                 className={learnPage === id ? "active" : ""}
                 onClick={() => setLearnPage(id)}
               >
-                {name}
+                {t(zh, en)}
               </button>
             ))}
           </div>
@@ -235,7 +237,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
             }}
           />
         ) : (
-          <p className="hint">求测社区需要登录，并且服务器配置了存储才能使用。</p>
+          <p className="hint">{t("求测社区需要登录，并且服务器配置了存储才能使用。", "The community needs you to sign in, and the server must have storage configured.")}</p>
         ))}
 
       {tab === "chuxing" && chuxing.data && !error && (
@@ -270,40 +272,42 @@ export function ChartApp({ auth }: { auth: Auth }) {
 
       {usesChart && (
         <details>
-          <summary>排盘设置</summary>
+          <summary>{t("排盘设置", "Chart settings")}</summary>
           <label className="field">
-            换日
+            {t("换日", "Day change")}
             <select
               value={settings.dayStart}
               onChange={(e) => update({ dayStart: e.target.value as Settings["dayStart"] })}
             >
-              <option value="23">子初换日（23:00）</option>
-              <option value="0">零点换日（0:00）</option>
+              <option value="23">{t("子初换日（23:00）", "At the start of 子 hour (23:00)")}</option>
+              <option value="0">{t("零点换日（0:00）", "At midnight (0:00)")}</option>
             </select>
           </label>
           <label className="field">
-            阴盘定局所用年支
+            {t("阴盘定局所用年支", "Year branch for the Yin chart Ju")}
             <select
               value={settings.yearBy}
               onChange={(e) => update({ yearBy: e.target.value as Settings["yearBy"] })}
             >
-              <option value="lichun">立春换年</option>
-              <option value="lunar">正月初一换年</option>
+              <option value="lichun">{t("立春换年", "New year at 立春 (Start of Spring)")}</option>
+              <option value="lunar">{t("正月初一换年", "New year on Lunar New Year's Day")}</option>
             </select>
           </label>
           <label className="field">
-            阳盘定局法
+            {t("阳盘定局法", "Yang chart Ju method")}
             <select
               value={settings.yangMethod}
               onChange={(e) => update({ yangMethod: e.target.value as Settings["yangMethod"] })}
             >
-              <option value="chaibu">拆补法（按节气交接时刻）</option>
-              <option value="zhirun">置闰法（超神接气，芒种大雪置闰）</option>
+              <option value="chaibu">{t("拆补法（按节气交接时刻）", "Chai Bu 拆补 (by the exact solar-term time)")}</option>
+              <option value="zhirun">{t("置闰法（超神接气，芒种大雪置闰）", "Zhi Run 置闰 (leap cycles at 芒种 and 大雪)")}</option>
             </select>
           </label>
           <p>
-            启用真太阳时后，日柱、时柱、农历日和换日都按真太阳时；年柱、月柱和节气按交接的实际时刻。转盘，天禽寄坤二宫。
-            阴盘按年支、农历月日、时支之和定局，排隐干；阳盘按节气三元定局，不排隐干。盘上击刑、入墓只标天盘干，化解页列出全部四害。
+            {t(
+              "启用真太阳时后，日柱、时柱、农历日和换日都按真太阳时；年柱、月柱和节气按交接的实际时刻。转盘，天禽寄坤二宫。阴盘按年支、农历月日、时支之和定局，排隐干；阳盘按节气三元定局，不排隐干。盘上击刑、入墓只标天盘干，化解页列出全部四害。",
+              "With true solar time on, the day and hour pillars, the lunar day and the day change use true solar time; the year and month pillars and solar terms use the exact moment of each term. Rotating plate; 天禽 lodges in 坤 palace 2. The Yin chart sets its Ju from the year branch, lunar month and day, and hour branch, and shows hidden stems; the Yang chart sets its Ju by solar term and Yuan, without hidden stems. The plate marks 击刑 and 入墓 only for heaven-plate stems; the Remedies tab lists all four harms.",
+            )}
           </p>
         </details>
       )}

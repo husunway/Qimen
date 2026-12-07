@@ -5,6 +5,8 @@
 
 import { accountChanged } from "./account";
 import type { Settings } from "./yinpan";
+import { cityLabel } from "./cities";
+import { getLang, tr } from "./i18n";
 
 export type Which = "open" | "closed" | "mine" | "answered";
 
@@ -62,18 +64,18 @@ async function call<T>(path: string, init?: RequestInit & { json?: unknown }): P
       ...(json === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(json) }),
     });
   } catch {
-    throw new Error("网络连接失败，请重试。");
+    throw new Error(tr("网络连接失败，请重试。", "Network error. Please try again."));
   }
   if (!res.ok) {
-    let message = "求测社区出错，请稍后再试。";
+    let message = tr("求测社区出错，请稍后再试。", "Community error. Please try again later.");
     try {
       const detail = (await res.json()).detail;
       if (typeof detail === "string") message = detail;
-      else if (res.status === 422) message = "内容不符合要求，请检查后再提交。";
+      else if (res.status === 422) message = tr("内容不符合要求，请检查后再提交。", "The content isn't valid. Please check and resubmit.");
     } catch {
       // 非 JSON 响应
     }
-    if (res.status === 401) message = "登录已过期，请重新登录。";
+    if (res.status === 401) message = tr("登录已过期，请重新登录。", "Your session has expired. Please sign in again.");
     throw new Error(message);
   }
   return res.json();
@@ -109,4 +111,4 @@ export function leaders(answers: Answer[], minStars: number): Set<string> {
 }
 
 export const placeText = (s: Settings) =>
-  `${s.city || (s.trueSolar ? `经度 ${s.longitude}` : "")}${s.trueSolar ? " · 真太阳时" : ""} · ${s.tz}`;
+  `${cityLabel(s.city, getLang() === "en") || (s.trueSolar ? `${tr("经度", "longitude")} ${s.longitude}` : "")}${s.trueSolar ? tr(" · 真太阳时", " · true solar time") : ""} · ${s.tz}`;

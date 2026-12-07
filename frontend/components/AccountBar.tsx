@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ACCOUNT_CHANGED, fetchAccount, type AccountStatus } from "@/lib/account";
+import { tr, useT } from "@/lib/i18n";
 
-const used = (n: number, limit: number | null) => (limit === null ? `${n}（不限）` : `${n}/${limit}`);
+const used = (n: number, limit: number | null) => (limit === null ? `${n}${tr("（不限）", " (unlimited)")}` : `${n}/${limit}`);
 
 /** 页头下的一行：订阅、本月 AI 用量、已存记录数；管理员多一个“管理”入口 */
 export function AccountBar() {
   const [status, setStatus] = useState<AccountStatus | null>(null);
+  const t = useT();
 
   useEffect(() => {
     let cancelled = false;
@@ -30,9 +32,9 @@ export function AccountBar() {
       <span className="plan-badge" data-plan={status.plan}>
         {status.plan_name}
       </span>
-      <span>本月 AI 分析 {used(status.ai_used, status.ai_limit)}</span>
-      <span>已存 {used(status.records_used, status.records_limit)}</span>
-      {status.admin && <Link href="/admin">管理</Link>}
+      <span>{t("本月 AI 分析", "AI analyses this month")} {used(status.ai_used, status.ai_limit)}</span>
+      <span>{t("已存", "Saved")} {used(status.records_used, status.records_limit)}</span>
+      {status.admin && <Link href="/admin">{t("管理", "Admin")}</Link>}
     </p>
   );
 }

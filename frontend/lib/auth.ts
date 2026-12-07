@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 /**
  * 登录：Google、Apple、Microsoft 各用官方 SDK 弹窗拿到 ID token，交给后端核验后换成本站的 HttpOnly 会话 cookie。
  * 页面上不保存任何令牌；之后对 /api 的请求浏览器会自动带上 cookie。
@@ -47,7 +48,7 @@ export async function exchange(provider: Provider, idToken: string): Promise<Use
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ provider, id_token: idToken }),
   });
-  if (!res.ok) throw new Error(await detail(res, "登录失败，请重试。"));
+  if (!res.ok) throw new Error(await detail(res, tr("登录失败，请重试。", "Sign-in failed. Please try again.")));
   return res.json();
 }
 
@@ -153,7 +154,7 @@ export async function appleSignIn(apple: AppleId): Promise<string> {
   } catch (e) {
     const code = (e as { error?: string })?.error;
     if (code === "popup_closed_by_user" || code === "user_cancelled_authorize") throw new Cancelled();
-    throw new Error("Apple 登录失败，请重试。");
+    throw new Error(tr("Apple 登录失败，请重试。", "Apple sign-in failed. Please try again."));
   }
 }
 
@@ -183,7 +184,7 @@ export async function microsoftSignIn(msal: Msal): Promise<string> {
   } catch (e) {
     const code = (e as { errorCode?: string })?.errorCode;
     if (code === "user_cancelled") throw new Cancelled();
-    if (code === "popup_window_error") throw new Error("登录窗口被浏览器拦截，请允许本站弹出窗口后重试。");
-    throw new Error("Microsoft 登录失败，请重试。");
+    if (code === "popup_window_error") throw new Error(tr("登录窗口被浏览器拦截，请允许本站弹出窗口后重试。", "The browser blocked the sign-in window. Allow pop-ups for this site and try again."));
+    throw new Error(tr("Microsoft 登录失败，请重试。", "Microsoft sign-in failed. Please try again."));
   }
 }

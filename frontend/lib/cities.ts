@@ -53,3 +53,20 @@ export const CITY_GROUPS: { label: string; cities: City[] }[] = [
 ];
 
 export const CITIES = CITY_GROUPS.flatMap((g) => g.cities);
+
+const CITY_EN: Record<string, string> = {
+  北京: "Beijing", 上海: "Shanghai", 天津: "Tianjin", 重庆: "Chongqing", 广州: "Guangzhou", 深圳: "Shenzhen",
+  杭州: "Hangzhou", 南京: "Nanjing", 苏州: "Suzhou", 武汉: "Wuhan", 成都: "Chengdu", 西安: "Xi'an",
+  郑州: "Zhengzhou", 长沙: "Changsha", 南昌: "Nanchang", 合肥: "Hefei", 福州: "Fuzhou", 厦门: "Xiamen",
+  济南: "Jinan", 青岛: "Qingdao", 石家庄: "Shijiazhuang", 太原: "Taiyuan", 呼和浩特: "Hohhot", 沈阳: "Shenyang",
+  大连: "Dalian", 长春: "Changchun", 哈尔滨: "Harbin", 南宁: "Nanning", 海口: "Haikou", 贵阳: "Guiyang",
+  昆明: "Kunming", 拉萨: "Lhasa", 兰州: "Lanzhou", 西宁: "Xining", 银川: "Yinchuan", 乌鲁木齐: "Urumqi",
+  香港: "Hong Kong", 澳门: "Macau", 台北: "Taipei", 新加坡: "Singapore", 吉隆坡: "Kuala Lumpur", 曼谷: "Bangkok",
+  东京: "Tokyo", 首尔: "Seoul", 悉尼: "Sydney", 墨尔本: "Melbourne", 奥克兰: "Auckland", 伦敦: "London",
+  巴黎: "Paris", 纽约: "New York", 多伦多: "Toronto", 芝加哥: "Chicago", 休斯敦: "Houston", 丹佛: "Denver",
+  洛杉矶: "Los Angeles", 旧金山: "San Francisco", 西雅图: "Seattle", 温哥华: "Vancouver",
+  中国大陆: "Mainland China", 其他地区: "Elsewhere",
+};
+
+/** 城市名（也用于分组名）按语言显示；设置里存的仍是中文名 */
+export const cityLabel = (name: string, en: boolean) => (en ? CITY_EN[name] ?? name : name);

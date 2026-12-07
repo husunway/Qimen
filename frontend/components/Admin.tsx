@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   fetchAccount, listAccounts, markCouponUsed, removeAccount, setPlan, type AccountRow, type Plan, type PlanId,
 } from "@/lib/account";
+import { tr, useT } from "@/lib/i18n";
 
 type Data = { accounts: AccountRow[]; plans: Record<PlanId, Plan> };
 type State =
@@ -13,11 +14,15 @@ type State =
   | { status: "ready"; data: Data };
 
 const PLAN_IDS: PlanId[] = ["free", "standard", "premium"];
+const PLANS_ZH: Record<PlanId, string> = { free: "免费版", standard: "标准版", premium: "高级版" };
+const PLAN_EN: Record<PlanId, string> = { free: "Free", standard: "Standard", premium: "Premium" };
 
 /** 管理员页面：调整每个账号的订阅，添加或删除可以登录的账号。服务器同样只允许管理员。 */
 export function Admin() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [error, setError] = useState("");
+  const t = useT();
+  const planName = (id: PlanId) => t(PLANS_ZH[id], PLAN_EN[id]);
   const [busy, setBusy] = useState<string | null>(null); // 正在改的邮箱
   const [form, setForm] = useState({ email: "", plan: "free" as PlanId, note: "" });
 
@@ -35,7 +40,7 @@ export function Admin() {
       .then(async (me) => {
         if (cancelled) return;
         if (!me.admin) {
-          setState({ status: "denied", message: "只有管理员可以进入这个页面。" });
+          setState({ status: "denied", message: tr("只有管理员可以进入这个页面。", "Only the admin can open this page.") });
           return;
         }
         const data = await listAccounts();
@@ -68,14 +73,14 @@ export function Admin() {
     setForm({ email: "", plan: "free", note: "" });
   }
 
-  if (state.status === "loading") return <h1>管理</h1>;
+  if (state.status === "loading") return <h1>{t("管理", "Admin")}</h1>;
   if (state.status === "denied") {
     return (
       <>
-        <h1>管理</h1>
+        <h1>{t("管理", "Admin")}</h1>
         <p className="error" role="alert">{state.message}</p>
         <p>
-          <Link href="/">回到首页</Link>
+          <Link href="/">{t("回到首页", "Back to home")}</Link>
         </p>
       </>
     );
@@ -83,48 +88,49 @@ export function Admin() {
 
   const { accounts, plans } = state.data;
   return (
-    <section className="admin" aria-label="管理">
+    <section className="admin" aria-label={t("管理", "Admin")}>
       <header className="site-head">
-        <h1>管理</h1>
-        <Link href="/">回到首页</Link>
+        <h1>{t("管理", "Admin")}</h1>
+        <Link href="/">{t("回到首页", "Back to home")}</Link>
       </header>
 
-      <h2>订阅</h2>
+      <h2>{t("订阅", "Plans")}</h2>
       <ul className="plan-list">
         {PLAN_IDS.map((id) => (
           <li key={id}>
-            <b>{plans[id].name}</b>：每月 AI 分析 {plans[id].ai} 次，最多存 {plans[id].records} 条记录
+            <b>{planName(id)}</b>
+            {t(`：每月 AI 分析 ${plans[id].ai} 次，最多存 ${plans[id].records} 条记录`, `: ${plans[id].ai} AI readings a month, up to ${plans[id].records} saved records`)}
           </li>
         ))}
       </ul>
 
-      <h2>添加账号</h2>
-      <p className="hint">加进来的邮箱就可以登录。账号已存在时，按这里选的订阅修改。</p>
+      <h2>{t("添加账号", "Add an account")}</h2>
+      <p className="hint">{t("加进来的邮箱就可以登录。账号已存在时，按这里选的订阅修改。", "Added emails can sign in. If the account exists, its plan changes to the one chosen here.")}</p>
       <form className="admin-add" onSubmit={add}>
         <input
           type="email"
           required
-          placeholder="邮箱"
-          aria-label="邮箱"
+          placeholder={t("邮箱", "Email")}
+          aria-label={t("邮箱", "Email")}
           value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
         />
-        <select aria-label="订阅" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value as PlanId })}>
+        <select aria-label={t("订阅", "Plan")} value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value as PlanId })}>
           {PLAN_IDS.map((id) => (
             <option key={id} value={id}>
-              {plans[id].name}
+              {planName(id)}
             </option>
           ))}
         </select>
         <input
-          placeholder="备注（可不填）"
-          aria-label="备注"
+          placeholder={t("备注（可不填）", "Note (optional)")}
+          aria-label={t("备注", "Note")}
           maxLength={200}
           value={form.note}
           onChange={(e) => setForm({ ...form, note: e.target.value })}
         />
         <button type="submit" disabled={busy !== null}>
-          添加
+          {t("添加", "Add")}
         </button>
       </form>
 
@@ -134,20 +140,20 @@ export function Admin() {
         </p>
       )}
 
-      <h2>账号（{accounts.length}）</h2>
+      <h2>{t("账号", "Accounts")} ({accounts.length})</h2>
       {accounts.length === 0 ? (
-        <p className="hint">还没有其他账号。管理员本人不受额度限制，不在列表里。</p>
+        <p className="hint">{t("还没有其他账号。管理员本人不受额度限制，不在列表里。", "No other accounts yet. The admin has no limits and isn't listed.")}</p>
       ) : (
         <div className="table-wrap">
           <table className="admin-table">
             <thead>
               <tr>
-                <th>邮箱</th>
-                <th>订阅</th>
-                <th>本月 AI</th>
-                <th>已存</th>
-                <th>奖励点 / 折扣券</th>
-                <th>备注</th>
+                <th>{t("邮箱", "Email")}</th>
+                <th>{t("订阅", "Plan")}</th>
+                <th>{t("本月 AI", "AI this month")}</th>
+                <th>{t("已存", "Saved")}</th>
+                <th>{t("奖励点 / 折扣券", "Points / coupons")}</th>
+                <th>{t("备注", "Note")}</th>
                 <th />
               </tr>
             </thead>
@@ -162,14 +168,14 @@ export function Admin() {
                     </td>
                     <td>
                       <select
-                        aria-label={`${a.email} 的订阅`}
+                        aria-label={t(`${a.email} 的订阅`, `Plan for ${a.email}`)}
                         value={a.plan}
                         disabled={busy !== null}
                         onChange={(e) => run(a.email, () => setPlan(a.email, e.target.value as PlanId))}
                       >
                         {PLAN_IDS.map((id) => (
                           <option key={id} value={id}>
-                            {plans[id].name}
+                            {planName(id)}
                           </option>
                         ))}
                       </select>
@@ -185,24 +191,24 @@ export function Admin() {
                       {a.coupons.map((c) => (
                         <span key={c.id} className="coupon">
                           {" "}
-                          {c.percent}% 券 {c.id}{" "}
+                          {t(`${c.percent}% 券 ${c.id}`, `${c.percent}% coupon ${c.id}`)}{" "}
                           <button
                             type="button"
                             className="link"
                             disabled={busy !== null}
                             onClick={() =>
-                              confirm(`已按 ${c.percent}% 折扣给 ${a.email} 升级高级版？券 ${c.id} 将标为已用。`) &&
+                              confirm(t(`已按 ${c.percent}% 折扣给 ${a.email} 升级高级版？券 ${c.id} 将标为已用。`, `Upgraded ${a.email} to Premium at ${c.percent}% off? Coupon ${c.id} will be marked used.`)) &&
                               run(a.email, () => markCouponUsed(a.email, c.id))
                             }
                           >
-                            标记已用
+                            {t("标记已用", "Mark used")}
                           </button>
                         </span>
                       ))}
                     </td>
                     <td>
                       <input
-                        aria-label={`${a.email} 的备注`}
+                        aria-label={t(`${a.email} 的备注`, `Note for ${a.email}`)}
                         defaultValue={a.note}
                         maxLength={200}
                         disabled={busy !== null}
@@ -219,12 +225,12 @@ export function Admin() {
                         disabled={busy !== null}
                         onClick={() => {
                           const tail = a.from_env
-                            ? "它在 ALLOWED_EMAILS 名单里，删除后仍能登录，只是用量和备注清零、回到免费版。"
-                            : "删除后不能再登录（已存的记录保留）。";
-                          if (confirm(`删除 ${a.email}？${tail}`)) run(a.email, () => removeAccount(a.email));
+                            ? t("它在 ALLOWED_EMAILS 名单里，删除后仍能登录，只是用量和备注清零、回到免费版。", " It's in ALLOWED_EMAILS, so it can still sign in; usage and note reset and it returns to Free.")
+                            : t("删除后不能再登录（已存的记录保留）。", " It won't be able to sign in (saved records are kept).");
+                          if (confirm(`${t(`删除 ${a.email}？`, `Delete ${a.email}?`)}${tail}`)) run(a.email, () => removeAccount(a.email));
                         }}
                       >
-                        删除
+                        {t("删除", "Delete")}
                       </button>
                     </td>
                   </tr>
@@ -235,7 +241,10 @@ export function Admin() {
         </div>
       )}
       <p className="hint">
-        用户用求测奖励点兑换的高级版折扣券列在“奖励点 / 折扣券”栏：按折扣价把他升到高级版后，点“标记已用”。AI 次数按北京时间自然月计，每月 1 日清零；分析出错或中途停止的不计。降级后已存超过上限的记录保留，只是不能再存新的。
+        {t(
+          "用户用求测奖励点兑换的高级版折扣券列在“奖励点 / 折扣券”栏：按折扣价把他升到高级版后，点“标记已用”。AI 次数按北京时间自然月计，每月 1 日清零；分析出错或中途停止的不计。降级后已存超过上限的记录保留，只是不能再存新的。",
+          "Premium coupons users redeem with community points appear under “Points / coupons”: after upgrading them at the discount, click “Mark used”. AI readings count by calendar month in Beijing time and reset on the 1st; failed or stopped readings don't count. After a downgrade, records over the limit are kept, but no new ones can be saved.",
+        )}
       </p>
     </section>
   );

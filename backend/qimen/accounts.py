@@ -25,6 +25,7 @@ from azure.storage.blob import ContentSettings
 from fastapi import HTTPException
 
 from . import storage
+from .i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +49,13 @@ PLANS: dict[str, Plan] = {
     "standard": Plan("标准版", 30, 30),
     "premium": Plan("高级版", 300, 300),
 }
+PLAN_EN = {"free": "Free", "standard": "Standard", "premium": "Premium", "admin": "Admin", "local": "Local dev"}
+
+
+def plan_label(plan_id: str) -> str:
+    """订阅名，按所选语言"""
+    zh = PLANS[plan_id].name if plan_id in PLANS else ("管理员" if plan_id == "admin" else "本机开发")
+    return tr(zh, PLAN_EN.get(plan_id, plan_id))
 
 
 @dataclass
@@ -88,7 +96,7 @@ def _name(email: str) -> str:
 
 def _fail(e: AzureError) -> HTTPException:
     log.warning("account storage error: %s", type(e).__name__)
-    return HTTPException(502, "账户服务暂时出错，请稍后再试")
+    return HTTPException(502, tr("账户服务暂时出错，请稍后再试", "Account service error. Please try again later"))
 
 
 def _read(email: str) -> tuple[Account | None, str | None]:
@@ -139,7 +147,7 @@ def _update(email: str, change) -> Account:
             continue  # 别的请求刚改过，重读再来
         except AzureError as e:
             raise _fail(e) from e
-    raise HTTPException(503, "账户服务繁忙，请稍后再试")
+    raise HTTPException(503, tr("账户服务繁忙，请稍后再试", "The account service is busy. Please try again later"))
 
 
 # ---- 能否登录 ----
@@ -208,7 +216,7 @@ def status(email: str | None) -> Status:
     return Status(
         email=email,
         plan=plan_id,
-        plan_name=plan.name if plan else ("管理员" if plan_id == "admin" else "本机开发"),
+        plan_name=plan_label(plan_id),
         ai_limit=plan.ai if plan else None,
         ai_used=account.used_this_month() if account else 0,
         records_limit=plan.records if plan else None,
@@ -228,7 +236,7 @@ def consume_ai(email: str | None) -> None:
         limit = PLANS.get(account.plan, PLANS["free"]).ai
         if used >= limit:
             raise HTTPException(
-                429, f"本月 {limit} 次 AI 分析已用完（{PLANS.get(account.plan, PLANS['free']).name}），下个月 1 日恢复，或请管理员升级订阅。"
+                429, tr(f"本月 {limit} 次 AI 分析已用完（{PLANS.get(account.plan, PLANS['free']).name}），下个月 1 日恢复，或请管理员升级订阅。", f"You've used all {limit} AI analyses this month ({plan_label(account.plan)}). They reset on the 1st, or ask the admin to upgrade your plan.")
             )
         account.month, account.ai_used = this_month(), used + 1
 
@@ -258,7 +266,7 @@ def check_records(email: str | None) -> None:
         return
     if len(storage.list_records(email)) >= plan.records:
         raise HTTPException(
-            403, f"{plan.name}最多存 {plan.records} 条记录，已经存满。请先删除旧记录，或请管理员升级订阅。"
+            403, tr(f"{plan.name}最多存 {plan.records} 条记录，已经存满。请先删除旧记录，或请管理员升级订阅。", f"The {plan_label(plan_id)} plan stores up to {plan.records} records and is full. Delete old records first, or ask the admin to upgrade.")
         )
 
 
@@ -304,9 +312,9 @@ def _stored_emails_fresh() -> set[str]:
 
 def set_plan(email: str, plan: str, note: str | None = None) -> None:
     if plan not in PLANS:
-        raise HTTPException(422, "没有这种订阅")
+        raise HTTPException(422, tr("没有这种订阅", "No such plan"))
     if is_admin(email):
-        raise HTTPException(422, "管理员不受额度限制，不用设置订阅")
+        raise HTTPException(422, tr("管理员不受额度限制，不用设置订阅", "Admins have no limits and need no plan"))
 
     def change(account: Account):
         account.plan = plan
@@ -318,11 +326,11 @@ def set_plan(email: str, plan: str, note: str | None = None) -> None:
 
 def remove(email: str) -> None:
     if is_admin(email):
-        raise HTTPException(422, "不能删除管理员")
+        raise HTTPException(422, tr("不能删除管理员", "The admin can't be deleted"))
     try:
         storage.container().delete_blob(_name(email))
     except ResourceNotFoundError:
-        raise HTTPException(404, "没有这个账户") from None
+        raise HTTPException(404, tr("没有这个账户", "No such account")) from None
     except AzureError as e:
         raise _fail(e) from e
     _cache.clear()

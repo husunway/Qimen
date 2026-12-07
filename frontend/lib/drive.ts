@@ -8,6 +8,7 @@
 import { reportName } from "./analysis";
 import { loadGis, type TokenResponse } from "./auth";
 import { reportUrl, type HistoryEntry } from "./records";
+import { tr } from "./i18n";
 
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const API = "https://www.googleapis.com/drive/v3";
@@ -25,7 +26,7 @@ export const prepareDrive = () => loadGis().catch(() => undefined);
 export function authorize(clientId: string, hint?: string): Promise<string> {
   if (token && token.exp - 60_000 > Date.now()) return Promise.resolve(token.value);
   const google = window.google;
-  if (!google) return Promise.reject(new DriveError("Google 脚本还没加载好，请稍等片刻再点。"));
+  if (!google) return Promise.reject(new DriveError(tr("Google 脚本还没加载好，请稍等片刻再点。", "Google is still loading. Wait a moment and try again.")));
   return new Promise((resolve, reject) => {
     google.accounts.oauth2
       .initTokenClient({
@@ -34,9 +35,9 @@ export function authorize(clientId: string, hint?: string): Promise<string> {
         hint,
         prompt: "",
         callback: (r: TokenResponse) => {
-          if (r.error || !r.access_token) return reject(new DriveError("Google Drive 授权失败，请重试。"));
+          if (r.error || !r.access_token) return reject(new DriveError(tr("Google Drive 授权失败，请重试。", "Google Drive authorization failed. Please try again.")));
           if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
-            return reject(new DriveError("需要勾选允许访问 Google Drive 才能同步。"));
+            return reject(new DriveError(tr("需要勾选允许访问 Google Drive 才能同步。", "Allow access to Google Drive to sync.")));
           }
           token = { value: r.access_token, exp: Date.now() + Number(r.expires_in ?? 3600) * 1000 };
           resolve(token.value);
@@ -44,7 +45,7 @@ export function authorize(clientId: string, hint?: string): Promise<string> {
         error_callback: (e) =>
           reject(
             new DriveError(
-              e.type === "popup_closed" ? "已取消 Google Drive 授权。" : "无法打开 Google 授权窗口，请允许本站弹出窗口后重试。",
+              e.type === "popup_closed" ? tr("已取消 Google Drive 授权。", "Google Drive authorization cancelled.") : tr("无法打开 Google 授权窗口，请允许本站弹出窗口后重试。", "Couldn't open the Google window. Allow pop-ups for this site and try again."),
             ),
           ),
       })
@@ -57,12 +58,12 @@ async function call(access: string, url: string, init: RequestInit = {}): Promis
   try {
     res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${access}` } });
   } catch {
-    throw new DriveError("连不上 Google Drive，请检查网络后重试。");
+    throw new DriveError(tr("连不上 Google Drive，请检查网络后重试。", "Can't reach Google Drive. Check your connection and try again."));
   }
   if (res.ok) return res;
   if (res.status === 401) {
     token = null;
-    throw new DriveError("Google Drive 授权已过期，请再点一次。");
+    throw new DriveError(tr("Google Drive 授权已过期，请再点一次。", "Google Drive authorization expired. Please click again."));
   }
   let reason = "";
   try {
@@ -70,9 +71,9 @@ async function call(access: string, url: string, init: RequestInit = {}): Promis
   } catch {
     // 非 JSON 响应
   }
-  if (reason === "accessNotConfigured") throw new DriveError("Google Cloud 项目里还没启用 Google Drive API。");
-  if (reason === "storageQuotaExceeded") throw new DriveError("Google Drive 空间已满。");
-  throw new DriveError("Google Drive 出错，请稍后再试。");
+  if (reason === "accessNotConfigured") throw new DriveError(tr("Google Cloud 项目里还没启用 Google Drive API。", "The Google Drive API isn't enabled in the Google Cloud project."));
+  if (reason === "storageQuotaExceeded") throw new DriveError(tr("Google Drive 空间已满。", "Google Drive is full."));
+  throw new DriveError(tr("Google Drive 出错，请稍后再试。", "Google Drive error. Please try again later."));
 }
 
 type DriveFile = { id: string; name?: string; webViewLink?: string; appProperties?: Record<string, string> };
@@ -131,10 +132,10 @@ async function reportPage(id: string): Promise<Blob> {
   try {
     res = await fetch(reportUrl(id));
   } catch {
-    throw new DriveError("网络连接失败，请重试。");
+    throw new DriveError(tr("网络连接失败，请重试。", "Network error. Please try again."));
   }
-  if (res.status === 401) throw new DriveError("登录已过期，请重新登录。");
-  if (!res.ok) throw new DriveError("读取历史记录失败，请稍后再试。");
+  if (res.status === 401) throw new DriveError(tr("登录已过期，请重新登录。", "Your session has expired. Please sign in again."));
+  if (!res.ok) throw new DriveError(tr("读取历史记录失败，请稍后再试。", "Couldn't load history. Please try again later."));
   return res.blob();
 }
 

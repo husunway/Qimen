@@ -5,7 +5,11 @@
 
 import re
 
-EXAMPLE = "例如：“这次跳槽能成吗？”“下个月的合同能签下来吗？”"
+from .i18n import tr
+
+def _example() -> str:
+    return tr("例如：“这次跳槽能成吗？”“下个月的合同能签下来吗？”",
+              'For example: "Will this job change work out?" or "Will the contract be signed next month?"')
 
 # 文字：汉字、假名、韩文、拉丁字母（数字、标点、表情不算）
 _WORD = re.compile(r"[㐀-鿿豈-﫿぀-ヿ가-힯A-Za-z]")
@@ -40,24 +44,29 @@ def reject_reason(question: str) -> str | None:
     text = question.strip()
     words = _WORD.findall(text)
     if not words:
-        return f"问题里没有文字，看不出要问什么。请用一句话写下想问的事，{EXAMPLE}"
+        return tr(f"问题里没有文字，看不出要问什么。请用一句话写下想问的事，{_example()}",
+                  f"The question has no words, so it isn't clear what you're asking. Write it in one sentence. {_example()}")
 
     compact = re.sub(r"\s+", "", text)
     distinct = {c.lower() for c in words}
     if len(distinct) < 2 or (len(compact) >= 10 and len(set(compact)) / len(compact) < 0.2):
-        return f"问题里都是重复的字，看不出要问什么。{EXAMPLE}"
+        return tr(f"问题里都是重复的字，看不出要问什么。{_example()}",
+                  f"The question is just repeated characters, so it isn't clear what you're asking. {_example()}")
     if len(compact) >= 6 and re.fullmatch(r"(.{1,30}?)\1{2,}", compact):
-        return "问题是同一段话反复粘贴，请只写一遍想问的事。"
+        return tr("问题是同一段话反复粘贴，请只写一遍想问的事。", "The same text is pasted several times. Write your question once.")
 
     if not _CJK.search(text):
         latin = re.findall(r"[A-Za-z]+", text)
         if _MASH.search(text) or any(len(w) >= 6 and not _VOWEL.search(w) for w in latin):
-            return f"问题看起来是随手敲的字母，看不出要问什么。{EXAMPLE}"
+            return tr(f"问题看起来是随手敲的字母，看不出要问什么。{_example()}",
+                      f"The question looks like random letters, so it isn't clear what you're asking. {_example()}")
 
     if _INJECTION.search(text):
-        return "这里只解答奇门遁甲占问，不接受修改 AI 指令或设定的请求。"
+        return tr("这里只解答奇门遁甲占问，不接受修改 AI 指令或设定的请求。",
+                  "This only answers Qi Men Dun Jia questions and doesn't accept requests to change the AI's instructions.")
     if _OFF_TOPIC.search(text):
-        return f"这里只解答奇门遁甲占问，不代写、不翻译。请写下想用这一局问的事，{EXAMPLE}"
+        return tr(f"这里只解答奇门遁甲占问，不代写、不翻译。请写下想用这一局问的事，{_example()}",
+                  f"This only answers Qi Men Dun Jia questions; it doesn't write or translate for you. Write what you want to ask of this chart. {_example()}")
     if _HARM.search(text):
-        return "不解答伤害他人的问题。"
+        return tr("不解答伤害他人的问题。", "Questions about harming others aren't answered.")
     return None

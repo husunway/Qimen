@@ -4,7 +4,10 @@
  * 完整例题的盘面数据由程序排出（2025-03-18 17:00 北京），不是编的。
  */
 
-type Props = {
+import { useLang } from "@/lib/i18n";
+import { LearnEn } from "./LearnEn";
+
+export type Props = {
   /** 在阴盘中打开例题的盘 */
   onOpenExample: () => void;
 };
@@ -208,7 +211,7 @@ const FORMATIONS = [
   ["同干相加", "伏吟", "宜静守，事情拖延"],
 ];
 
-function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+export function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <div className="table-wrap">
       <table>
@@ -226,6 +229,8 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
 }
 
 export function Learn({ onOpenExample }: Props) {
+  const en = useLang() === "en";
+  if (en) return <LearnEn onOpenExample={onOpenExample} />;
   return (
     <article className="learn">
       <header>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchConfig, fetchMe, SIGNED_OUT, type Providers, type User } from "@/lib/auth";
+import { nextLang, setLang, useLang, useT } from "@/lib/i18n";
 import { preloadEngine, useOnline } from "@/lib/offline";
 import { AccountBar } from "./AccountBar";
 import { ChartApp } from "./ChartApp";
@@ -36,9 +37,31 @@ function lastSession(): Snapshot | null {
   }
 }
 
+/** 切换中英文 */
+export function LangToggle() {
+  const lang = useLang();
+  return (
+    <button
+      type="button"
+      className="lang-toggle"
+      onClick={() => setLang(nextLang(lang))}
+      aria-label={lang === "en" ? "切换到中文" : "Switch to English"}
+    >
+      {lang === "en" ? "中文" : "EN"}
+    </button>
+  );
+}
+
 /** 整站只对登录的授权账号开放：没登录只显示登录页 */
 export function AuthGate() {
   const [state, setState] = useState<State>({ status: "loading" });
+  const t = useT();
+  const title = (
+    <header className="site-head">
+      <h1>{t("奇门遁甲", "Qi Men Dun Jia 奇门遁甲")}</h1>
+      <LangToggle />
+    </header>
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -72,12 +95,17 @@ export function AuthGate() {
 
   const online = useOnline();
 
-  if (state.status === "loading") return <h1>奇门遁甲</h1>;
+  if (state.status === "loading") return title;
   if (state.status === "error") {
     return (
       <>
-        <h1>奇门遁甲</h1>
-        <p className="error" role="alert">无法连接服务器，请稍后刷新重试。首次使用需联网登录，之后断网也能排盘。</p>
+        {title}
+        <p className="error" role="alert">
+          {t(
+            "无法连接服务器，请稍后刷新重试。首次使用需联网登录，之后断网也能排盘。",
+            "Can't reach the server. Please refresh later. The first visit needs a connection to sign in; after that charts work offline.",
+          )}
+        </p>
       </>
     );
   }
@@ -89,8 +117,8 @@ export function AuthGate() {
   if (loginEnabled && !state.user) {
     return (
       <>
-        <h1>奇门遁甲</h1>
-        <section className="gate" aria-label="登录">
+        {title}
+        <section className="gate" aria-label={t("登录", "Sign in")}>
           <Login providers={state.providers} user={null} onChange={setUser} />
         </section>
       </>
@@ -100,12 +128,16 @@ export function AuthGate() {
   return (
     <>
       <header className="site-head">
-        <h1>奇门遁甲</h1>
+        <h1>{t("奇门遁甲", "Qi Men Dun Jia 奇门遁甲")}</h1>
+        <LangToggle />
         {state.user && <Login providers={state.providers} user={state.user} onChange={setUser} />}
       </header>
       {!online && (
         <p className="offline-bar" role="status">
-          离线模式：阴盘、阳盘、出行诀在本机计算，结果与联网时相同；化解、AI 分析、历史记录需要联网。
+          {t(
+            "离线模式：阴盘、阳盘、出行诀在本机计算，结果与联网时相同；化解、AI 分析、历史记录需要联网。",
+            "Offline: Yin and Yang charts and travel timing are computed on this device, same as online. Remedies, AI analysis and history need a connection.",
+          )}
         </p>
       )}
       {state.user && online && <AccountBar />}

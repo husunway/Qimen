@@ -6,6 +6,7 @@ import {
   PROVIDER_NAMES, renderGoogleButton, type Provider, type Providers, type User,
 } from "@/lib/auth";
 import { appSignIn, inApp } from "@/lib/app";
+import { tr, useT } from "@/lib/i18n";
 
 type Props = {
   providers: Providers;
@@ -39,6 +40,7 @@ export function Login({ providers, user, onChange }: Props) {
   const [ready, setReady] = useState<Ready>({});
   const [busy, setBusy] = useState<Provider | null>(null);
   const [error, setError] = useState("");
+  const t = useT();
   const signedIn = user !== null;
   // iPhone App 里 Google 不允许登录：改由 App 打开 Safari 登录，不加载各家的登录脚本
   const [app] = useState(inApp);
@@ -53,7 +55,7 @@ export function Login({ providers, user, onChange }: Props) {
     try {
       callback.current(await exchange(provider, await getToken()));
     } catch (e) {
-      if (!(e instanceof Cancelled)) setError(e instanceof TypeError ? "网络连接失败，请重试。" : (e as Error).message);
+      if (!(e instanceof Cancelled)) setError(e instanceof TypeError ? tr("网络连接失败，请重试。", "Network error. Please try again.") : (e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -66,7 +68,7 @@ export function Login({ providers, user, onChange }: Props) {
   useEffect(() => {
     if (signedIn || app) return;
     let cancelled = false;
-    const failed = (name: string) => () => !cancelled && setError(`${name} 登录加载失败，请检查网络后刷新页面。`);
+    const failed = (name: string) => () => !cancelled && setError(tr(`${name} 登录加载失败，请检查网络后刷新页面。`, `${name} sign-in failed to load. Check your connection and refresh.`));
     if (providers.google && google.current) {
       renderGoogleButton(google.current, providers.google, (token) =>
         finishRef.current("google", async () => token),
@@ -90,7 +92,7 @@ export function Login({ providers, user, onChange }: Props) {
   if (user) {
     return (
       <p className="signed-in">
-        已登录 <b>{user.email}</b>（{PROVIDER_NAMES[user.provider]}）
+        {t("已登录", "Signed in as")} <b>{user.email}</b>{t(`（${PROVIDER_NAMES[user.provider]}）`, ` (${PROVIDER_NAMES[user.provider]})`)}
         <button
           type="button"
           className="link"
@@ -99,7 +101,7 @@ export function Login({ providers, user, onChange }: Props) {
             onChange(null);
           }}
         >
-          退出
+          {t("退出", "Sign out")}
         </button>
       </p>
     );
@@ -108,10 +110,10 @@ export function Login({ providers, user, onChange }: Props) {
   if (app) {
     return (
       <div className="login">
-        <p className="hint">本站仅限授权账号使用，请先登录。会跳到 Safari 登录（可用 Google、Apple 或 Microsoft 账号），完成后自动回到 App。</p>
+        <p className="hint">{t("本站仅限授权账号使用，请先登录。会跳到 Safari 登录（可用 Google、Apple 或 Microsoft 账号），完成后自动回到 App。", "This site is for authorized accounts only. Please sign in. Safari will open for sign-in (Google, Apple or Microsoft), then return to the app.")}</p>
         <div className="login-buttons">
           <button type="button" className="sso" onClick={appSignIn}>
-            登录
+            {t("登录", "Sign in")}
           </button>
         </div>
       </div>
@@ -121,7 +123,7 @@ export function Login({ providers, user, onChange }: Props) {
   const { apple, microsoft } = ready;
   return (
     <div className="login">
-      <p className="hint">本站仅限授权账号使用，请先登录。</p>
+      <p className="hint">{t("本站仅限授权账号使用，请先登录。", "This site is for authorized accounts only. Please sign in.")}</p>
       <div className="login-buttons">
         {providers.google && <div ref={google} className="google-button" />}
         {providers.apple && (
@@ -134,7 +136,7 @@ export function Login({ providers, user, onChange }: Props) {
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path fill="currentColor" d={APPLE_LOGO} />
             </svg>
-            通过 Apple 登录
+            {t("通过 Apple 登录", "Sign in with Apple")}
           </button>
         )}
         {providers.microsoft && (
@@ -145,11 +147,11 @@ export function Login({ providers, user, onChange }: Props) {
             onClick={() => microsoft && finish("microsoft", () => microsoftSignIn(microsoft))}
           >
             <MicrosoftLogo />
-            通过 Microsoft 登录
+            {t("通过 Microsoft 登录", "Sign in with Microsoft")}
           </button>
         )}
       </div>
-      {busy && <p className="hint">正在登录…</p>}
+      {busy && <p className="hint">{t("正在登录…", "Signing in…")}</p>}
       {error && <p className="error">{error}</p>}
     </div>
   );

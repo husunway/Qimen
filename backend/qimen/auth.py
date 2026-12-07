@@ -21,6 +21,7 @@ import jwt
 from fastapi import Cookie, HTTPException, Response
 
 from . import accounts
+from .i18n import tr
 
 Provider = Literal["google", "apple", "microsoft"]
 
@@ -77,7 +78,7 @@ def session_secret() -> str:
     if len(secret) >= 32:
         return secret
     if os.environ.get("VERCEL"):
-        raise HTTPException(503, "登录尚未启用：网站没有设置 SESSION_SECRET（至少 32 个字符）")
+        raise HTTPException(503, tr("登录尚未启用：网站没有设置 SESSION_SECRET（至少 32 个字符）", "Sign-in isn't enabled: the site has no SESSION_SECRET (at least 32 characters)"))
     return _dev_secret  # 本机开发：每次重启后需重新登录
 
 
@@ -96,7 +97,7 @@ def verify_id_token(provider: str, token: str) -> User:
     cfg = PROVIDERS.get(provider)
     client_id = client_ids().get(provider)
     if not cfg or not client_id:
-        raise HTTPException(400, "不支持这种登录方式")
+        raise HTTPException(400, tr("不支持这种登录方式", "This sign-in method isn't supported"))
     try:
         claims = jwt.decode(
             token,
@@ -107,27 +108,27 @@ def verify_id_token(provider: str, token: str) -> User:
             options={"require": ["exp", "iat", "iss", "aud", "sub"]},
         )
     except jwt.PyJWKClientConnectionError:
-        raise HTTPException(503, "暂时无法连接登录服务核验身份，请稍后再试") from None
+        raise HTTPException(503, tr("暂时无法连接登录服务核验身份，请稍后再试", "Can't reach the sign-in service to verify you. Please try again later")) from None
     except (jwt.PyJWTError, ValueError):
-        raise HTTPException(401, "登录凭证无效或已过期，请重新登录") from None
+        raise HTTPException(401, tr("登录凭证无效或已过期，请重新登录", "The sign-in token is invalid or expired. Please sign in again")) from None
 
     email = str(claims.get("email", "")).strip().lower()
     if provider == "microsoft":
         match = MS_ISSUER.fullmatch(str(claims["iss"]))
         if not match or match.group(1) != claims.get("tid"):
-            raise HTTPException(401, "登录凭证无效，请重新登录")
+            raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
         # 工作、学校账号的 email 可由租户管理员随意填写，只有微软确认过域名归属（xms_edov）才可信
         verified = claims.get("tid") == MS_CONSUMER_TENANT or claims.get("xms_edov") in (True, "true", "1", 1)
     else:
         if claims["iss"] not in cfg.issuers:
-            raise HTTPException(401, "登录凭证无效，请重新登录")
+            raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
         # Apple 的 email_verified 是字符串 "true"
         verified = claims.get("email_verified") in (True, "true")
 
     if not email or not verified:
-        raise HTTPException(403, "这个账号的邮箱没有经过验证，无法用来登录")
+        raise HTTPException(403, tr("这个账号的邮箱没有经过验证，无法用来登录", "This account's email isn't verified, so it can't sign in"))
     if not accounts.allowed(email):
-        raise HTTPException(403, f"{email} 没有使用权限")
+        raise HTTPException(403, tr(f"{email} 没有使用权限", f"{email} isn't authorized"))
     return User(email, provider)  # type: ignore[arg-type]
 
 
@@ -184,7 +185,7 @@ def challenge_of(verifier: str) -> str:
 
 def issue_app_code(user: User, challenge: str) -> str:
     if not CHALLENGE.fullmatch(challenge):
-        raise HTTPException(422, "challenge 无效")
+        raise HTTPException(422, tr("challenge 无效", "Invalid challenge"))
     now = int(time.time())
     return jwt.encode(
         {"iss": APP_CODE_ISSUER, "sub": user.email, "provider": user.provider, "chal": challenge,
@@ -197,21 +198,21 @@ def issue_app_code(user: User, challenge: str) -> str:
 def redeem_app_code(code: str, verifier: str) -> User:
     """核对一次性 code 与 verifier；不符、过期、账号已无权限都抛 401/403。"""
     if not VERIFIER.fullmatch(verifier):
-        raise HTTPException(401, "登录凭证无效，请重新登录")
+        raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
     try:
         claims = jwt.decode(
             code, session_secret(), algorithms=["HS256"], issuer=APP_CODE_ISSUER,
             options={"require": ["exp", "iat", "iss", "sub", "chal"]},
         )
     except jwt.PyJWTError:
-        raise HTTPException(401, "登录凭证无效或已过期，请重新登录") from None
+        raise HTTPException(401, tr("登录凭证无效或已过期，请重新登录", "The sign-in token is invalid or expired. Please sign in again")) from None
     if not hmac.compare_digest(str(claims["chal"]), challenge_of(verifier)):
-        raise HTTPException(401, "登录凭证无效，请重新登录")
+        raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
     email, provider = claims["sub"], claims.get("provider")
     if provider not in PROVIDERS:
-        raise HTTPException(401, "登录凭证无效，请重新登录")
+        raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
     if not accounts.allowed(email):
-        raise HTTPException(403, f"{email} 没有使用权限")
+        raise HTTPException(403, tr(f"{email} 没有使用权限", f"{email} isn't authorized"))
     return User(email, provider)
 
 
@@ -220,7 +221,7 @@ def login_required() -> bool:
     if client_ids():
         return True
     if os.environ.get("VERCEL"):
-        raise HTTPException(503, "网站暂停服务：没有配置任何登录方式")
+        raise HTTPException(503, tr("网站暂停服务：没有配置任何登录方式", "The site is unavailable: no sign-in method is configured"))
     return False
 
 
@@ -230,5 +231,5 @@ def require_user(session: Annotated[str | None, Cookie(alias=COOKIE)] = None) ->
         return None
     user = read_session(session)
     if user is None:
-        raise HTTPException(401, "请先登录")
+        raise HTTPException(401, tr("请先登录", "Please sign in first"))
     return user.email

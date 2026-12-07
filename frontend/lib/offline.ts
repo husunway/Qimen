@@ -3,6 +3,7 @@
  * 化解、AI 分析、历史记录仍需联网。
  */
 import { useSyncExternalStore } from "react";
+import { tr } from "./i18n";
 
 const OFFLINE_PATHS = ["/api/yinpan", "/api/yangpan", "/api/chuxing"] as const;
 
@@ -13,7 +14,7 @@ export async function computeOffline(url: string): Promise<unknown> {
   const engine = await import("./engine");
   const [path, search] = url.split("?");
   const q = new URLSearchParams(search);
-  const invalid = () => new Error("时间或地点无效，请检查时间（1900 至 2100 年）、经度和时区。");
+  const invalid = () => new Error(tr("时间或地点无效，请检查时间（1900 至 2100 年）、经度和时区。", "Invalid time or place. Check the time (years 1900–2100), longitude and time zone."));
 
   const time = engine.parseWall(q.get("time") ?? "");
   const tz = q.get("tz") ?? "Asia/Shanghai";

@@ -5,6 +5,7 @@ import { AnalysisError, reportHtml, reportName, streamAnalysis, type Asker } fro
 import { signedOut } from "@/lib/auth";
 import { authorize, DriveError, FOLDER_NAME, prepareDrive, syncToDrive, type SyncResult } from "@/lib/drive";
 import { deleteRecord, listRecords, loadRecord, RecordError, saveRecord, type HistoryEntry } from "@/lib/records";
+import { tr, useT } from "@/lib/i18n";
 import type { Chart, Settings } from "@/lib/yinpan";
 import type { Auth } from "./AuthGate";
 import type { Tab } from "./ChartApp";
@@ -42,7 +43,8 @@ type HistoryState =
   | { status: "ready"; entries: HistoryEntry[] }
   | { status: "error"; error: string };
 
-const recordMessage = (e: unknown) => (e instanceof RecordError ? e.message : "历史记录出错，请稍后再试。");
+const recordMessage = (e: unknown) =>
+  e instanceof RecordError ? e.message : tr("历史记录出错，请稍后再试。", "History error. Please try again later.");
 
 const EMPTY: Asker = { question: "", gender: "", birthYear: "", otherBirthYear: "" };
 const currentYear = new Date().getFullYear();
@@ -54,6 +56,7 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
   const [history, setHistory] = useState<HistoryState | null>(null);
   const controller = useRef<AbortController | null>(null);
   const reportNode = useRef<HTMLElement>(null);
+  const t = useT();
 
   // 能进到这里就已经登录（或本机没配置登录）；历史记录按账号分开存，本机不登录时存在 local 下
   const canStore = auth.storage;
@@ -83,9 +86,9 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
   const validYear = (s: string) => !s.trim() || (Number.isInteger(Number(s)) && +s >= 1900 && +s <= currentYear);
   const invalid =
     asker.question.trim().length < 2
-      ? "请先写下要问的事。"
+      ? t("请先写下要问的事。", "Write down your question first.")
       : !validYear(asker.birthYear) || !validYear(asker.otherBirthYear)
-        ? `出生年请填 1900 至 ${currentYear} 之间的四位数。`
+        ? t(`出生年请填 1900 至 ${currentYear} 之间的四位数。`, `Enter a birth year between 1900 and ${currentYear}.`)
         : "";
 
   async function start() {
@@ -113,11 +116,11 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
           return finish("error", event.message);
         }
       }
-      finish("error", "连接中断，分析没有完成，请重试。");
+      finish("error", tr("连接中断，分析没有完成，请重试。", "The connection dropped before the reading finished. Please try again."));
     } catch (e) {
-      if (abort.signal.aborted) return finish("error", "已停止。");
+      if (abort.signal.aborted) return finish("error", tr("已停止。", "Stopped."));
       if (e instanceof AnalysisError && e.status === 401) signedOut();
-      finish("error", e instanceof TypeError ? "网络连接失败，请重试。" : (e as Error).message);
+      finish("error", e instanceof TypeError ? tr("网络连接失败，请重试。", "Network error. Please try again.") : (e as Error).message);
     }
   }
 
@@ -173,7 +176,7 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
       const result = await syncToDrive(access, entries, (done, total) => setDrive({ status: "running", done, total }));
       setDrive({ status: "done", result });
     } catch (e) {
-      setDrive({ status: "error", error: e instanceof DriveError ? e.message : "同步失败，请重试。" });
+      setDrive({ status: "error", error: e instanceof DriveError ? e.message : tr("同步失败，请重试。", "Sync failed. Please try again.") });
     }
   }
 
@@ -196,7 +199,7 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
   }
 
   async function remove(entry: HistoryEntry) {
-    if (!confirm(`删除这条记录？\n${entry.question}`)) return;
+    if (!confirm(`${tr("删除这条记录？", "Delete this record?")}\n${entry.question}`)) return;
     try {
       await deleteRecord(entry.id);
       setHistory((h) => (h?.status === "ready" ? { ...h, entries: h.entries.filter((e) => e.id !== entry.id) } : h));
@@ -210,33 +213,39 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
 
   if (tab === "history") {
     return (
-      <section className="history" aria-label="历史记录">
-        <h2>历史记录</h2>
-        {!canStore && <p className="hint">服务器还没有配置历史记录存储。</p>}
+      <section className="history" aria-label={t("历史记录", "History")}>
+        <h2>{t("历史记录", "History")}</h2>
+        {!canStore && <p className="hint">{t("服务器还没有配置历史记录存储。", "The server has no history storage configured yet.")}</p>}
         {canStore && (
           <>
-            <p className="hint">你保存过的分析。点一条即可恢复当时的盘、问题和分析。</p>
+            <p className="hint">{t("你保存过的分析。点一条即可恢复当时的盘、问题和分析。", "Readings you have saved. Tap one to restore its chart, question and reading.")}</p>
             {driveClient && history?.status === "ready" && history.entries.length > 0 && (
               <div className="drive-sync">
                 <button type="button" onClick={syncDrive} disabled={drive?.status === "running"}>
-                  一键同步到 Google Drive
+                  {t("一键同步到 Google Drive", "Sync to Google Drive")}
                 </button>
                 <span className="hint" role="status">
                   {drive?.status === "running" &&
-                    (drive.total === null ? "正在连接 Google Drive……" : `正在上传 ${drive.done}/${drive.total}……`)}
+                    (drive.total === null
+                      ? t("正在连接 Google Drive……", "Connecting to Google Drive…")
+                      : t(`正在上传 ${drive.done}/${drive.total}……`, `Uploading ${drive.done}/${drive.total}…`))}
                   {drive?.status === "done" && (
                     <>
                       {drive.result.uploaded > 0
-                        ? `已上传 ${drive.result.uploaded} 条`
-                        : "没有新记录要上传"}
-                      {drive.result.already > 0 && `，${drive.result.already} 条之前已同步`}
+                        ? t(`已上传 ${drive.result.uploaded} 条`, `Uploaded ${drive.result.uploaded}`)
+                        : t("没有新记录要上传", "Nothing new to upload")}
+                      {drive.result.already > 0 && t(`，${drive.result.already} 条之前已同步`, `, ${drive.result.already} already synced`)}
                       {" · "}
                       <a href={drive.result.folderUrl} target="_blank" rel="noopener noreferrer">
-                        打开“{FOLDER_NAME}”文件夹
+                        {t(`打开“${FOLDER_NAME}”文件夹`, `Open the “${FOLDER_NAME}” folder`)}
                       </a>
                     </>
                   )}
-                  {!drive && `把报告页存进你 Google Drive 的“${FOLDER_NAME}”文件夹，已同步的不会重复上传。`}
+                  {!drive &&
+                    t(
+                      `把报告页存进你 Google Drive 的“${FOLDER_NAME}”文件夹，已同步的不会重复上传。`,
+                      `Saves the report pages to the “${FOLDER_NAME}” folder in your Google Drive. Already-synced ones aren't uploaded again.`,
+                    )}
                 </span>
                 {drive?.status === "error" && <p className="error" role="alert">{drive.error}</p>}
               </div>
@@ -251,46 +260,49 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
 
   return (
     <>
-      <section className="ask" aria-label="AI 分析">
-        <h2>AI 分析（阴盘）</h2>
+      <section className="ask" aria-label={t("AI 分析", "AI reading")}>
+        <h2>{t("AI 分析（阴盘）", "AI reading (Yin chart)")}</h2>
         <label className="field">
-          所问之事
+          {t("所问之事", "Your question")}
           <textarea
             rows={3}
             maxLength={1000}
-            placeholder="例如：下个月去面试的那家公司，能否录用？"
+            placeholder={t("例如：下个月去面试的那家公司，能否录用？", "For example: will the company I interview with next month hire me?")}
             value={asker.question}
             onChange={(e) => update({ question: e.target.value })}
           />
         </label>
         <div className="ask-row">
           <label className="field">
-            性别
+            {t("性别", "Gender")}
             <select value={asker.gender} onChange={(e) => update({ gender: e.target.value as Asker["gender"] })}>
-              <option value="">不填</option>
-              <option>男</option>
-              <option>女</option>
+              <option value="">{t("不填", "Not given")}</option>
+              <option value="男">{t("男", "Male")}</option>
+              <option value="女">{t("女", "Female")}</option>
             </select>
           </label>
           <label className="field">
-            出生年
-            <input inputMode="numeric" placeholder="如 1984" value={asker.birthYear} onChange={(e) => update({ birthYear: e.target.value })} />
+            {t("出生年", "Birth year")}
+            <input inputMode="numeric" placeholder={t("如 1984", "e.g. 1984")} value={asker.birthYear} onChange={(e) => update({ birthYear: e.target.value })} />
           </label>
           <label className="field">
-            对方出生年
-            <input inputMode="numeric" placeholder="可不填" value={asker.otherBirthYear} onChange={(e) => update({ otherBirthYear: e.target.value })} />
+            {t("对方出生年", "Other party's birth year")}
+            <input inputMode="numeric" placeholder={t("可不填", "Optional")} value={asker.otherBirthYear} onChange={(e) => update({ otherBirthYear: e.target.value })} />
           </label>
         </div>
         <p className="hint">
-          用当前的盘分析。出生年以立春为界，立春前出生的填上一年。问题和盘面会发送给 Anthropic 的 Claude 处理，结论只作传统术数参考。
+          {t(
+            "用当前的盘分析。出生年以立春为界，立春前出生的填上一年。问题和盘面会发送给 Anthropic 的 Claude 处理，结论只作传统术数参考。",
+            "Reads the current chart. The year changes at 立春 (around February 4); if you were born before it, enter the previous year. Your question and the chart are sent to Anthropic's Claude. The reading is traditional divination, for reference only.",
+          )}
         </p>
         {running ? (
           <button type="button" className="primary" onClick={() => controller.current?.abort()}>
-            停止（已 {elapsed} 秒）
+            {t(`停止（已 ${elapsed} 秒）`, `Stop (${elapsed}s)`)}
           </button>
         ) : (
           <button type="button" className="primary" disabled={!chart || !!invalid} onClick={start}>
-            开始分析
+            {t("开始分析", "Start reading")}
           </button>
         )}
         {asker.question && invalid && <p className="hint">{invalid}</p>}

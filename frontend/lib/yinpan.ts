@@ -1,5 +1,6 @@
 import { signedOut } from "./auth";
 import { canComputeOffline, computeOffline } from "./offline";
+import { tr } from "./i18n";
 // 与 backend/qimen 中 yinpan.py、yangpan.py、remedies.py 的数据类一一对应
 
 export type Palace = {
@@ -110,10 +111,10 @@ export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   }
   if (res.status === 401) {
     signedOut();
-    throw new Error("登录已过期，请重新登录。");
+    throw new Error(tr("登录已过期，请重新登录。", "Your session has expired. Please sign in again."));
   }
-  if (res.status === 422) throw new Error("时间或地点无效，请检查时间（1900 至 2100 年）、经度和时区。");
-  if (!res.ok) throw new Error("排盘服务没有响应，请确认后端已启动后重试。");
+  if (res.status === 422) throw new Error(tr("时间或地点无效，请检查时间（1900 至 2100 年）、经度和时区。", "Invalid time or place. Check the time (years 1900–2100), longitude and time zone."));
+  if (!res.ok) throw new Error(tr("排盘服务没有响应，请确认后端已启动后重试。", "The chart service isn't responding. Make sure the backend is running and try again."));
   return res.json();
 }
 

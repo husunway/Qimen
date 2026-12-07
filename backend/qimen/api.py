@@ -14,9 +14,11 @@ from . import chuxing, community, remedies, storage, yangpan
 from .facts import describe
 from .screen import reject_reason
 from .yinpan import Chart, YearBy, compute, moment
+from .i18n import LangMiddleware, tr
 
 # 整站只对登录的授权账号开放：除 /api/auth/* 外，每个接口都要过 auth.require_user
 app = FastAPI(title="奇门遁甲排盘 API")
+app.add_middleware(LangMiddleware)
 
 TIMEZONES = available_timezones()
 
@@ -33,13 +35,13 @@ class ChartParams(BaseModel):
 
     def check(self) -> None:
         if self.time.tzinfo is not None:
-            raise HTTPException(422, "time 请使用不带时区的当地时间")
+            raise HTTPException(422, tr("time 请使用不带时区的当地时间", "time must be a local time without a time zone"))
         if not 1900 <= self.time.year <= 2100:
-            raise HTTPException(422, "仅支持 1900 至 2100 年")
+            raise HTTPException(422, tr("仅支持 1900 至 2100 年", "Only years 1900 to 2100 are supported"))
         if self.tz not in TIMEZONES:
-            raise HTTPException(422, "未知时区")
+            raise HTTPException(422, tr("未知时区", "Unknown time zone"))
         if self.true_solar and self.longitude is None:
-            raise HTTPException(422, "启用真太阳时需要提供 longitude")
+            raise HTTPException(422, tr("启用真太阳时需要提供 longitude", "True solar time needs a longitude"))
 
     @property
     def place(self) -> dict:
@@ -140,7 +142,7 @@ def app_code(body: AppCodeRequest, session: Annotated[str | None, Cookie(alias=a
     """iPhone App 登录第 2 步：已在 Safari 登录的用户换一个 2 分钟内有效、绑定 challenge 的一次性 code。"""
     user = auth.read_session(session) if auth.client_ids() else None
     if user is None:
-        raise HTTPException(401, "请先登录")
+        raise HTTPException(401, tr("请先登录", "Please sign in first"))
     return {"code": auth.issue_app_code(user, body.challenge)}
 
 
@@ -184,7 +186,7 @@ async def analysis(
     backend = make_backend()
     if backend is None:
         raise HTTPException(
-            503, "AI 分析尚未启用：服务器没有设置 ANTHROPIC_FOUNDRY_API_KEY 或 ANTHROPIC_API_KEY"
+            503, tr("AI 分析尚未启用：服务器没有设置 ANTHROPIC_FOUNDRY_API_KEY 或 ANTHROPIC_API_KEY", "AI analysis isn't enabled: the server has no ANTHROPIC_FOUNDRY_API_KEY or ANTHROPIC_API_KEY")
         )
 
     log.info("analysis requested by %s", user or "local")
@@ -270,7 +272,7 @@ def account(user: UserEmail) -> accounts.Status:
 
 def require_admin(user: UserEmail) -> str:
     if not accounts.is_admin(user):
-        raise HTTPException(403, "只有管理员可以进入")
+        raise HTTPException(403, tr("只有管理员可以进入", "Admins only"))
     return user
 
 
@@ -374,7 +376,7 @@ def community_create(body: NewPost, user: UserEmail) -> dict:
         try:
             lon = float(s.longitude)
         except ValueError:
-            raise HTTPException(422, "启用真太阳时需要经度") from None
+            raise HTTPException(422, tr("启用真太阳时需要经度", "True solar time needs a longitude")) from None
     params = ChartParams(time=datetime.fromisoformat(body.time), longitude=lon, tz=s.tz,
                          true_solar=s.trueSolar, day_start=s.dayStart, year_by=s.yearBy)
     params.check()

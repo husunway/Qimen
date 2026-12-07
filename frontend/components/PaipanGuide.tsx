@@ -4,7 +4,10 @@
  * 例题 2025-03-18 17:00 北京（真太阳时）与用神页同一个盘，每个数字都由程序排出，不是手填的。
  */
 
-type Props = {
+import { useLang } from "@/lib/i18n";
+import { PaipanGuideEn } from "./PaipanGuideEn";
+
+export type Props = {
   /** 在阴盘中打开例题的盘 */
   onOpenExample: () => void;
 };
@@ -18,7 +21,7 @@ const LAYOUT = [
 const NAMES: Record<number, string> = { 1: "坎", 2: "坤", 3: "震", 4: "巽", 5: "中", 6: "乾", 7: "兑", 8: "艮", 9: "离" };
 
 /** 小九宫格：cells[宫] 为该宫要显示的文字，hl 为要突出的宫 */
-function Grid({ cells, hl = [], caption }: { cells: Record<number, string>; hl?: number[]; caption: string }) {
+export function Grid({ cells, hl = [], caption }: { cells: Record<number, string>; hl?: number[]; caption: string }) {
   return (
     <figure className="pp-grid">
       <div role="table" aria-label={caption}>
@@ -43,19 +46,19 @@ function Grid({ cells, hl = [], caption }: { cells: Record<number, string>; hl?:
 
 // ---- 例题：程序排出的结果 ----
 
-const EARTH: Record<number, string> = { 1: "己", 2: "庚", 3: "辛", 4: "壬", 5: "癸", 6: "丁", 7: "丙", 8: "乙", 9: "戊" };
+export const EARTH: Record<number, string> = { 1: "己", 2: "庚", 3: "辛", 4: "壬", 5: "癸", 6: "丁", 7: "丙", 8: "乙", 9: "戊" };
 
-const STAR_HOME: Record<number, string> = { 1: "天蓬", 8: "天任", 3: "天冲", 4: "天辅", 9: "天英", 2: "天芮（天禽）", 7: "天柱", 6: "天心", 5: "天禽" };
-const GATE_HOME: Record<number, string> = { 1: "休门", 8: "生门", 3: "伤门", 4: "杜门", 9: "景门", 2: "死门", 7: "惊门", 6: "开门" };
+export const STAR_HOME: Record<number, string> = { 1: "天蓬", 8: "天任", 3: "天冲", 4: "天辅", 9: "天英", 2: "天芮（天禽）", 7: "天柱", 6: "天心", 5: "天禽" };
+export const GATE_HOME: Record<number, string> = { 1: "休门", 8: "生门", 3: "伤门", 4: "杜门", 9: "景门", 2: "死门", 7: "惊门", 6: "开门" };
 
-const HEAVEN: Record<number, string> = {
+export const HEAVEN: Record<number, string> = {
   1: "天英 戊", 8: "天芮禽 庚癸", 3: "天柱 丙", 4: "天心 丁", 9: "天蓬 己", 2: "天任 乙", 7: "天冲 辛", 6: "天辅 壬",
 };
-const GATES: Record<number, string> = { 1: "死门", 8: "惊门", 3: "开门", 4: "休门", 9: "生门", 2: "伤门", 7: "杜门", 6: "景门" };
-const GODS: Record<number, string> = { 1: "太阴", 8: "六合", 3: "白虎", 4: "玄武", 9: "九地", 2: "九天", 7: "值符", 6: "腾蛇" };
-const HIDDEN: Record<number, string> = { 1: "乙", 8: "辛", 3: "壬", 4: "戊", 9: "庚癸", 2: "丙", 7: "丁", 6: "己" };
+export const GATES: Record<number, string> = { 1: "死门", 8: "惊门", 3: "开门", 4: "休门", 9: "生门", 2: "伤门", 7: "杜门", 6: "景门" };
+export const GODS: Record<number, string> = { 1: "太阴", 8: "六合", 3: "白虎", 4: "玄武", 9: "九地", 2: "九天", 7: "值符", 6: "腾蛇" };
+export const HIDDEN: Record<number, string> = { 1: "乙", 8: "辛", 3: "壬", 4: "戊", 9: "庚癸", 2: "丙", 7: "丁", 6: "己" };
 
-const FULL: Record<number, string> = Object.fromEntries(
+export const FULL: Record<number, string> = Object.fromEntries(
   [1, 2, 3, 4, 6, 7, 8, 9].map((p) => [
     p,
     `${GODS[p]}\n${HEAVEN[p]}\n${GATES[p]}\n地 ${p === 2 ? "庚癸" : EARTH[p]}　隐 ${HIDDEN[p]}`,
@@ -65,6 +68,8 @@ const FULL: Record<number, string> = Object.fromEntries(
 const RING = "坎1 → 艮8 → 震3 → 巽4 → 离9 → 坤2 → 兑7 → 乾6 →（回到坎1）";
 
 export function PaipanGuide({ onOpenExample }: Props) {
+  const en = useLang() === "en";
+  if (en) return <PaipanGuideEn onOpenExample={onOpenExample} />;
   return (
     <article className="learn paipan">
       <header>

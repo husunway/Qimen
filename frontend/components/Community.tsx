@@ -7,7 +7,7 @@ import {
 } from "@/lib/community";
 import { useApi } from "@/lib/useApi";
 import { chartUrl, type Chart, type Settings } from "@/lib/yinpan";
-import { PlateGrid } from "./PlateGrid";
+import { PlateView } from "./PlateView";
 import { Summary, yinJu } from "./Summary";
 
 const LISTS: [Which, string][] = [
@@ -326,7 +326,7 @@ function PostView({
       {chart.data && (
         <>
           <Summary chart={chart.data} ju={yinJu(chart.data)} />
-          <PlateGrid plate={chart.data.plate} />
+          <PlateView plate={chart.data.plate} withHidden />
         </>
       )}
       <p>

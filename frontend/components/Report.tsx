@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 import { downloadHtml, printPdf, reportName } from "@/lib/analysis";
 import { reportUrl } from "@/lib/records";
 import type { ReportData } from "./AnalysisPanel";
-import { PlateGrid } from "./PlateGrid";
+import { PlateView } from "./PlateView";
 import { Summary, yinJu } from "./Summary";
 
 /** 按二级标题分节，第六章"化解办法"单独加框 */
@@ -45,7 +45,7 @@ export function Report({ data, elapsed, ref: node, onSave }: Props) {
       <section className="report-section">
         <h3>一、盘面基本信息</h3>
         <Summary chart={data.chart} ju={yinJu(data.chart)} />
-        <PlateGrid plate={plate} markHarms />
+        <PlateView plate={plate} withHidden markHarms legend={false} />
         <p className="hint">
           底色标出的宫有空亡、天盘干入墓或击刑、门迫。地盘干、隐干和星门的四害见第四章。
         </p>

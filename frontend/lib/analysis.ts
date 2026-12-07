@@ -100,7 +100,7 @@ export function reportHtml(node: HTMLElement, name: string): string {
     .join("\n");
   const title = name.replace(/[<&]/g, "");
   const copy = node.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll(".report-actions, [role=status]").forEach((el) => el.remove());
+  copy.querySelectorAll(".report-actions, .plate-toggles, [role=status]").forEach((el) => el.remove());
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>

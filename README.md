@@ -138,6 +138,14 @@ cd frontend; npm run test:engine; cd ..
 
 数据全部来自开源历法库 lunar-javascript，本站不改动宜忌和节日日期，只挑选“主要节日”：佛教取其“佛教纪念日”表；道教取其道教节日表中的主要圣诞（玉皇、三官、三清、文昌、玄天上帝、张天师、妈祖、东岳、吕祖、关帝、王母、斗姥、太乙救苦天尊等），其余神诞、会日放在“其他”里；儒家取其所收至圣先师孔子诞辰（八月廿七、冬月初四两说）与讳辰（二月十八）。断网也能用。抽查测试在 `frontend/tests/almanac.test.ts`（`npm run test:engine` 一并运行）。
 
+万年历同时是一个 Web API，供别的前端共用：
+
+- **默认（不用配置）**：前端自带 `/api/almanac/v1/...`（`frontend/app/api/almanac/[...path]/route.ts`，用 `lib/almanac.ts` 计算），部署本站就有，不需要另外部署；万年历页仍在浏览器里计算，断网可用。
+- **可选：独立服务**：`almanac-api/`（FastAPI + lunar_python，接口与字段和内置版完全相同）可单独部署成一个 Vercel 项目。在本站设置 `ALMANAC_REMOTE_URL`（及 `ALMANAC_REMOTE_KEY`）并重新部署后，`/api/almanac/...` 改为在服务器端转发到它（密钥不进浏览器），万年历页也经它取数据，取不到时退回本机计算。
+- `ALMANAC_ALLOWED_ORIGINS` 决定哪些别的网站可在浏览器里直接调用（CORS），`ALMANAC_TIMEZONE` 决定“今天”（默认 Asia/Shanghai）。
+
+详见 [almanac-api/README.md](almanac-api/README.md)。
+
 ## 中英文
 
 页头右上角的“EN / 中文”按钮切换语言；第一次打开时按浏览器语言选择，之后记住所选。英文版里盘面上的天干地支、九星、八门、八神、宫名仍用中文，说明文字第一次提到时注英文。

@@ -1,7 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ACTIVITIES, dayDetail, findDays, monthCells, todayIso, yijiLabel, type DayDetail } from "@/lib/almanac";
+import { useState } from "react";
+import {
+  ACTIVITIES,
+  dayDetail,
+  findDays,
+  monthCells,
+  todayIso,
+  yijiLabel,
+  type DayCell,
+  type DayDetail,
+  type GoodDay,
+} from "@/lib/almanac";
+import { useAlmanac } from "@/lib/almanacSource";
 import { useLang } from "@/lib/i18n";
 
 const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
@@ -212,12 +223,22 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
   const [searching, setSearching] = useState(false);
   const { en, t } = useI18n();
 
-  const cells = useMemo(() => monthCells(view.y, view.m, today), [view, today]);
-  const detail = useMemo(() => dayDetail(selected), [selected]);
-  const found = useMemo(
-    () => (searching ? findDays(activity, today, range, onlyHuangdao) : []),
-    [searching, activity, range, onlyHuangdao, today],
-  );
+  // 默认本机计算；配置了独立万年历服务时经 /api/almanac 取（见 lib/almanacSource.ts）
+  const cells =
+    useAlmanac(
+      `month/${view.y}/${view.m}?today=${today}`,
+      () => monthCells(view.y, view.m, today),
+      (b: { cells: DayCell[] }) => b.cells,
+    ) ?? [];
+  const detail = useAlmanac(`day/${selected}`, () => dayDetail(selected));
+  const found =
+    useAlmanac(
+      searching
+        ? `good-days?${new URLSearchParams({ activity, from: today, days: String(range), huangdao: String(onlyHuangdao) })}`
+        : null,
+      () => findDays(activity, today, range, onlyHuangdao),
+      (b: { results: GoodDay[] }) => b.results,
+    ) ?? [];
 
   const go = (delta: number) => {
     const t = new Date(Date.UTC(view.y, view.m - 1 + delta, 1));
@@ -301,7 +322,7 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
         <span>{t("休/班：法定假日与调休", "H/W: China public holiday / make-up workday")}</span>
       </p>
 
-      <Detail d={detail} onPick={onPick} />
+      {detail && <Detail d={detail} onPick={onPick} />}
 
       <h2>{t("择日", "Pick a date")}</h2>
       <div className="al-find">

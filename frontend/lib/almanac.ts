@@ -370,7 +370,7 @@ export const YIJI_EN: Record<string, string> = {
   修造: "building and repairs", 上梁: "raising the ridge beam", 入宅: "moving in", 移徙: "moving house", 安床: "placing a bed",
   作灶: "building a stove", 栽种: "planting", 求医: "seeing a doctor", 沐浴: "bathing", 理发: "haircut",
   会亲友: "visiting family and friends", 安葬: "burial", 破土: "breaking ground for a grave", 诸事不宜: "nothing advisable",
-  解除: "clearing away", 扫舍: "cleaning the house", 余事勿取: "nothing else", 出火: "moving the hearth", 拆卸: "demolition",
+  解除: "clearing away", 扫舍: "cleaning the house", 余事勿取: "nothing else", 馀事勿取: "nothing else", 出火: "moving the hearth", 拆卸: "demolition",
   竖柱: "raising pillars", 开仓: "opening the granary", 出货财: "shipping goods", 纳畜: "buying livestock", 牧养: "raising animals",
   捕捉: "trapping", 畋猎: "hunting", 结网: "net making", 取渔: "fishing", 伐木: "felling trees", 修坟: "repairing graves",
   启钻: "exhumation", 入殓: "encoffining", 除服: "ending mourning", 成服: "beginning mourning", 移柩: "moving a coffin",

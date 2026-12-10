@@ -16,9 +16,12 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // 用 fallback：先让 Next.js 自己的路由（包括动态的内置万年历 API /api/almanac/...）匹配，其余 /api 再转给后端
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
+    return { beforeFiles: [], afterFiles: [], fallback: [{ source: "/api/:path*", destination: `${backend}/api/:path*` }] };
   },
+  // 配置了独立的万年历服务时，万年历页改为经 /api/almanac 取数据（构建时决定）
+  env: { NEXT_PUBLIC_ALMANAC_REMOTE: process.env.ALMANAC_REMOTE_URL ? "1" : "" },
 };
 
 export default nextConfig;

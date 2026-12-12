@@ -196,7 +196,7 @@ export function monthCells(year: number, month: number, today = todayIso()): Day
 }
 
 /** 格子里放不下全名：去掉“圣诞”等字尾，取前四字 */
-function shortSaint(name: string): string {
+export function shortSaint(name: string): string {
   return name.replace(/\(.*?\)/g, "").replace(/(圣诞|诞)$/, "").slice(0, 4);
 }
 
@@ -322,6 +322,42 @@ export function dayDetail(iso: string): DayDetail {
     holiday: holidayOf(y, m, d),
     hours,
   };
+}
+
+/** 某天的农历月、日；闰月 leap 为 true */
+export function lunarMonthDay(iso: string): { month: number; day: number; leap: boolean } {
+  const [y, m, d] = ymd(iso);
+  const l = L.Solar.fromYmd(y, m, d).getLunar();
+  return { month: Math.abs(l.getMonth()), day: l.getDay(), leap: l.getMonth() < 0 };
+}
+
+export type SaintDay = { name: string; religion: "buddhist" | "taoist" | "confucian"; month: number; day: number };
+
+let saintDays: SaintDay[] | null = null;
+
+/** 历法库收录的佛、道、儒每年一次的节日及其农历日期（给管理页选名字用） */
+export function knownSaintDays(): SaintDay[] {
+  if (saintDays) return saintDays;
+  const out = new Map<string, SaintDay>();
+  // 农历丙午年（2026-02-17 至 2027-02-05）逐日走一遍，闰月跳过
+  for (let t = Date.UTC(2026, 1, 17); t <= Date.UTC(2027, 1, 5); t += 86_400_000) {
+    const d = new Date(t);
+    const l = L.Solar.fromYmd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()).getLunar() as FullLunar;
+    if (l.getMonth() < 0) continue;
+    const at = { month: l.getMonth(), day: l.getDay() };
+    const foto = L.Foto.fromLunar(l);
+    // “佛教纪念日”表的名字（月历上显示的）与完整佛历节日表的名字有时不同，如“释迦牟尼佛圣诞”与“释迦牟尼佛诞”
+    for (const name of foto.getOtherFestivals())
+      if (!out.has(name)) out.set(name, { name, religion: "buddhist", ...at });
+    for (const f of foto.getFestivals()) {
+      if (f.isEveryMonth() || out.has(f.getName())) continue;
+      out.set(f.getName(), { name: f.getName(), religion: RU.includes(f.getName()) ? "confucian" : "buddhist", ...at });
+    }
+    for (const f of L.Tao.fromLunar(l).getFestivals())
+      if (!out.has(f.getName())) out.set(f.getName(), { name: f.getName(), religion: "taoist", ...at });
+  }
+  saintDays = [...out.values()];
+  return saintDays;
 }
 
 /** 择日常用事项（都是 lunar-javascript 宜忌里用的词） */

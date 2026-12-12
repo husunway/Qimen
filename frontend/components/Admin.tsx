@@ -6,6 +6,7 @@ import {
   fetchAccount, listAccounts, markCouponUsed, removeAccount, setPlan, type AccountRow, type Plan, type PlanId,
 } from "@/lib/account";
 import { tr, useT } from "@/lib/i18n";
+import AdminFestivals from "./AdminFestivals";
 
 type Data = { accounts: AccountRow[]; plans: Record<PlanId, Plan> };
 type State =
@@ -246,6 +247,8 @@ export function Admin() {
           "Premium coupons users redeem with community points appear under “Points / coupons”: after upgrading them at the discount, click “Mark used”. AI readings count by calendar month in Beijing time and reset on the 1st; failed or stopped readings don't count. After a downgrade, records over the limit are kept, but no new ones can be saved.",
         )}
       </p>
+
+      <AdminFestivals />
     </section>
   );
 }

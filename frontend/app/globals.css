@@ -554,3 +554,47 @@ i.ru { background: var(--fire); }
 .cx-cell li.bad button { opacity: 0.55; }
 .cx-cell li button[aria-pressed="true"] { border-color: var(--accent); background: var(--bg); }
 .cx-when { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+
+/* 提示：可点的词加虚线下划线，提示框浮在页面上 */
+.tip {
+  all: unset;
+  cursor: help;
+  border-bottom: 1px dotted currentColor;
+  -webkit-tap-highlight-color: transparent;
+}
+.tip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.tip[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.tip-pop {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #2b2b2b;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 400;
+  text-align: left;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+  pointer-events: none;
+}
+
+/* 宗教节日资料：管理页编辑，万年历显示 */
+.fest-form { display: grid; gap: 10px; }
+.fest-form textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+.fest-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fest-actions { display: flex; gap: 12px; align-items: center; }
+.fest-actions button[type=submit] { width: auto; }
+.fest-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.fest-list li { padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.fest-list li[aria-busy=true] { opacity: 0.6; }
+.fest-list p { margin: 6px 0 0; white-space: pre-line; font-size: 14px; }
+.fest-title { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.fest-ops { margin-left: auto; display: flex; gap: 12px; }
+.al-notes { display: grid; gap: 8px; }
+.al-notes article { padding: 8px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 0 6px 6px 0; }
+.al-notes h4 { margin: 0; }
+.al-notes p { margin: 6px 0 0; white-space: pre-line; line-height: 1.6; }
+.al-chip.other { border-color: var(--muted); }
+.hint.warn { color: var(--accent); }

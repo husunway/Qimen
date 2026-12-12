@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
   ACTIVITIES,
   dayDetail,
   findDays,
   monthCells,
+  shortSaint,
   todayIso,
   yijiLabel,
   type DayCell,
@@ -13,6 +14,10 @@ import {
   type GoodDay,
 } from "@/lib/almanac";
 import { useAlmanac } from "@/lib/almanacSource";
+import { spiritFallback, tipFor } from "@/lib/almanacTips";
+import Tip from "./Tip";
+import { RELIGION_LABEL, notesForDay, type FestivalNote, type Religion } from "@/lib/festivals";
+import { useApi } from "@/lib/useApi";
 import { useLang } from "@/lib/i18n";
 
 const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
@@ -25,29 +30,86 @@ function useI18n() {
 }
 const YEARS = Array.from({ length: 201 }, (_, i) => 1900 + i);
 
-function Chips({ items, kind }: { items: string[]; kind?: string }) {
+function Chips({ items, kind, tip }: { items: string[]; kind?: string; tip?: (x: string) => string | undefined }) {
   return (
     <span className="al-chips">
       {items.map((x) => (
         <span key={x} className={`al-chip ${kind ?? ""}`}>
-          {x}
+          <Tip text={tip?.(x)}>{x}</Tip>
         </span>
       ))}
     </span>
   );
 }
 
-function Detail({ d, onPick }: { d: DayDetail; onPick: (time: string) => void }) {
+/** 概念标签：点或悬停看解释 */
+function Concept({ term, children }: { term: string; children: ReactNode }) {
+  const { en } = useI18n();
+  return <Tip text={tipFor("concept", term, en)}>{children}</Tip>;
+}
+
+/** 一串宜忌事项，每项可看解释 */
+function Acts({ items }: { items: string[] }) {
+  const { en } = useI18n();
+  return (
+    <>
+      {items.map((x, i) => (
+        <Fragment key={x}>
+          {i > 0 && (en ? ", " : " ")}
+          <Tip text={tipFor("activity", x, en)}>{yijiLabel(x, en)}</Tip>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/** 一串吉神或凶煞，每项可看解释 */
+function Spirits({ items, lucky }: { items: string[]; lucky: boolean }) {
+  const { en } = useI18n();
+  return (
+    <>
+      {items.map((x, i) => (
+        <Fragment key={x}>
+          {i > 0 && " "}
+          <Tip text={x === "无" ? undefined : (tipFor("spirit", x, en) ?? spiritFallback(lucky, x, en))}>{x}</Tip>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+const SAINT_KEY: Record<string, string> = { fo: "佛教", dao: "道教", ru: "儒家", other: "其他宗教" };
+
+/** 管理员写的节日资料；取不到（断网、未登录）时为空，万年历照常 */
+function useFestivalNotes(): FestivalNote[] {
+  return useApi<{ festivals: FestivalNote[] }>("/api/festivals").data?.festivals ?? [];
+}
+
+const short = (s: string, n = 160) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+function Detail({ d, notes, onPick }: { d: DayDetail; notes: FestivalNote[]; onPick: (time: string) => void }) {
   const { en, t } = useI18n();
   const f = d.festivals;
-  const saints: [string, string[], string][] = [
-    [t("佛教", "Buddhist"), f.buddhist, "fo"],
-    [t("道教", "Taoist"), f.taoist, "dao"],
-    [t("儒家", "Confucian"), f.confucian, "ru"],
+  // 管理员写过资料的节日：同名的附上资料，按农历日期加进来的放进对应宗教一栏
+  const dayNotes = notesForDay(d.date, [...f.common, ...f.other, ...f.buddhist, ...f.buddhistAll, ...f.taoist, ...f.taoistAll, ...f.confucian], notes);
+  const noteOf = (name: string) => dayNotes.find((n) => n.name === name);
+  const withNotes = (r: Religion, list: string[]) => [
+    ...list,
+    ...dayNotes.filter((n) => n.religion === r && !list.includes(n.name)).map((n) => n.name),
   ];
-  const yiji = (xs: string[]) => xs.map((x) => yijiLabel(x, en)).join(en ? ", " : " ");
-  const extraBuddhist = f.buddhistAll.filter((x) => !f.buddhist.includes(x) && !f.confucian.includes(x));
-  const extraTaoist = f.taoistAll.filter((x) => !f.taoist.includes(x));
+  const saints: [string, string[], string][] = [
+    [t("佛教", "Buddhist"), withNotes("buddhist", f.buddhist), "fo"],
+    [t("道教", "Taoist"), withNotes("taoist", f.taoist), "dao"],
+    [t("儒家", "Confucian"), withNotes("confucian", f.confucian), "ru"],
+    [t("其他宗教", "Other religions"), withNotes("other", []).filter((x) => !f.common.includes(x) && !f.other.includes(x)), "other"],
+  ];
+  const shown = saints.flatMap(([, x]) => x);
+  const extraBuddhist = f.buddhistAll.filter((x) => !shown.includes(x));
+  const extraTaoist = f.taoistAll.filter((x) => !shown.includes(x));
+  const noteTip = (x: string) => {
+    const n = noteOf(x);
+    return n ? short(n.intro || n.ritual) : undefined;
+  };
 
   return (
     <article className="al-detail" aria-label={t(`${d.date} 黄历`, `${d.date} almanac`)}>
@@ -58,44 +120,67 @@ function Detail({ d, onPick }: { d: DayDetail; onPick: (time: string) => void })
             {d.date} {en ? weekdayEn(d.date) : d.week}{" "}
             {d.holiday && (
               <span className={`al-hol ${d.holiday.work ? "work" : ""}`}>
-                {d.holiday.work ? t("班", "work") : t("休", "off")}
+                <Concept term={d.holiday.work ? "班" : "休"}>{d.holiday.work ? t("班", "work") : t("休", "off")}</Concept>
               </span>
             )}
           </p>
-          <p className="al-lunar">{t("农历", "Lunar ")}{d.lunarText.slice(d.lunarText.indexOf("年") + 1)}</p>
-          <p className="hint">
-            {d.ganzhi.year}年 {d.ganzhi.month}月 {d.ganzhi.day}日 · {t("属", "zodiac ")}{d.shengXiao} · {d.naYin}
+          <p className="al-lunar">
+            <Concept term="农历">{t("农历", "Lunar")}</Concept>
+            {en && " "}
+            {d.lunarText.slice(d.lunarText.indexOf("年") + 1)}
           </p>
           <p className="hint">
-            {d.fotoYear} · {d.taoYear} · {d.xingZuo}
+            <Concept term="干支">
+              {d.ganzhi.year}年 {d.ganzhi.month}月 {d.ganzhi.day}日
+            </Concept>{" "}
+            · <Concept term="生肖">{t("属", "zodiac ")}{d.shengXiao}</Concept> · <Concept term="纳音">{d.naYin}</Concept>
+          </p>
+          <p className="hint">
+            <Concept term="佛历">{d.fotoYear}</Concept> · <Concept term="道历">{d.taoYear}</Concept> · {d.xingZuo}
           </p>
         </div>
       </header>
 
       <p className="al-shen">
         <span className={`al-badge ${d.huangdao ? "good" : "bad"}`}>
-          {d.tianShen}
-          {d.huangdao ? t("黄道", "黄道 auspicious") : t("黑道", "黑道 inauspicious")}
-        </span>
-        <span>{d.zhiXing}日</span>
-        <span>
-          {d.xiu.name}（{d.xiu.luck}）
+          <Tip text={`${tipFor("tianShen", d.tianShen, en) ?? ""} ${tipFor("concept", d.huangdao ? "黄道" : "黑道", en)}`}>
+            {d.tianShen}
+            {d.huangdao ? t("黄道", "黄道 auspicious") : t("黑道", "黑道 inauspicious")}
+          </Tip>
         </span>
         <span>
-          {d.term
-            ? t(`今日${d.term}`, `solar term ${d.term} today`)
-            : t(`距${d.nextTerm.name}${d.nextTerm.days}天`, `${d.nextTerm.days} day${d.nextTerm.days === 1 ? "" : "s"} to ${d.nextTerm.name}`)}
+          <Tip text={`${tipFor("zhiXing", d.zhiXing, en)} ${tipFor("concept", "值星", en)}`}>{d.zhiXing}日</Tip>
+        </span>
+        <span>
+          <Tip text={tipFor("xiu", d.xiu.name, en, d.xiu.luck)}>
+            {d.xiu.name}（{d.xiu.luck}）
+          </Tip>
+        </span>
+        <span>
+          <Tip text={`${tipFor("festival", d.term || d.nextTerm.name, en)} ${tipFor("concept", "节气", en)}`}>
+            {d.term
+              ? t(`今日${d.term}`, `solar term ${d.term} today`)
+              : t(`距${d.nextTerm.name}${d.nextTerm.days}天`, `${d.nextTerm.days} day${d.nextTerm.days === 1 ? "" : "s"} to ${d.nextTerm.name}`)}
+          </Tip>
         </span>
       </p>
 
       <div className="al-yiji">
         <section className="yi">
-          <h4>{t("宜", "宜 Good for")}</h4>
-          <p>{yiji(d.yi)}</p>
+          <h4>
+            <Concept term="宜">宜</Concept>
+          </h4>
+          <p>
+            <Acts items={d.yi} />
+          </p>
         </section>
         <section className="ji">
-          <h4>{t("忌", "忌 Avoid")}</h4>
-          <p>{yiji(d.ji)}</p>
+          <h4>
+            <Concept term="忌">忌</Concept>
+          </h4>
+          <p>
+            <Acts items={d.ji} />
+          </p>
         </section>
       </div>
 
@@ -105,7 +190,10 @@ function Detail({ d, onPick }: { d: DayDetail; onPick: (time: string) => void })
             <div>
               <dt>{t("节日", "Festivals")}</dt>
               <dd>
-                <Chips items={[...new Set([...f.common, ...(d.holiday && !d.holiday.work ? [d.holiday.name] : [])])]} />
+                <Chips
+                  items={[...new Set([...f.common, ...(d.holiday && !d.holiday.work ? [d.holiday.name] : [])])]}
+                  tip={(x) => tipFor("festival", x, en)}
+                />
                 {d.holiday?.work && <span className="hint">{t(`（${d.holiday.name}调休上班）`, ` (make-up workday for ${d.holiday.name})`)}</span>}
               </dd>
             </div>
@@ -114,26 +202,32 @@ function Detail({ d, onPick }: { d: DayDetail; onPick: (time: string) => void })
             ([label, items, kind]) =>
               items.length > 0 && (
                 <div key={label}>
-                  <dt>{label}</dt>
+                  <dt>
+                    <Concept term={SAINT_KEY[kind]}>{label}</Concept>
+                  </dt>
                   <dd>
-                    <Chips items={items} kind={kind} />
+                    <Chips items={items} kind={kind} tip={noteTip} />
                   </dd>
                 </div>
               ),
           )}
           {d.zhai.length > 0 && (
             <div>
-              <dt>{t("斋日", "Fast days")}</dt>
+              <dt>
+                <Concept term="斋日">{t("斋日", "Fast days")}</Concept>
+              </dt>
               <dd>
-                <Chips items={d.zhai} />
+                <Chips items={d.zhai} tip={(x) => tipFor("zhai", x, en)} />
               </dd>
             </div>
           )}
           {f.other.length > 0 && (
             <div>
-              <dt>{t("民俗", "Folk")}</dt>
+              <dt>
+                <Concept term="民俗">{t("民俗", "Folk")}</Concept>
+              </dt>
               <dd>
-                <Chips items={f.other} />
+                <Chips items={f.other} tip={(x) => tipFor("festival", x, en) ?? tipFor("concept", "民俗", en)} />
               </dd>
             </div>
           )}
@@ -148,39 +242,83 @@ function Detail({ d, onPick }: { d: DayDetail; onPick: (time: string) => void })
           {extraTaoist.length > 0 && <p>{t("道历：", "Taoist: ")}{extraTaoist.join("、")}</p>}
         </details>
       )}
+      {dayNotes.length > 0 && (
+        <section className="al-notes" aria-label={t("节日介绍", "About today's festivals")}>
+          {dayNotes.map((n) => (
+            <article key={n.id}>
+              <h4>
+                {n.name} <span className="hint">{t(RELIGION_LABEL[n.religion][0], RELIGION_LABEL[n.religion][1])}</span>
+              </h4>
+              {n.intro && <p>{n.intro}</p>}
+              {n.ritual && (
+                <p>
+                  <b>{t("仪轨：", "Rituals: ")}</b>
+                  {n.ritual}
+                </p>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
 
       <dl className="al-info">
         <div>
-          <dt>{t("冲煞", "Clash")}</dt>
+          <dt>
+            <Concept term="冲煞">{t("冲煞", "Clash")}</Concept>
+          </dt>
           <dd>
             冲{d.chong} 煞{d.sha}
           </dd>
         </div>
         <div>
-          <dt>{t("彭祖百忌", "Peng Zu taboos")}</dt>
+          <dt>
+            <Concept term="彭祖百忌">{t("彭祖百忌", "Peng Zu taboos")}</Concept>
+          </dt>
           <dd>
             {d.pengZu[0]}　{d.pengZu[1]}
           </dd>
         </div>
         <div>
-          <dt>{t("吉神宜趋", "Lucky spirits")}</dt>
-          <dd>{d.jiShen.join(" ")}</dd>
+          <dt>
+            <Concept term="吉神">{t("吉神宜趋", "Lucky spirits")}</Concept>
+          </dt>
+          <dd>
+            <Spirits items={d.jiShen} lucky />
+          </dd>
         </div>
         <div>
-          <dt>{t("凶煞宜忌", "Baleful spirits")}</dt>
-          <dd>{d.xiongSha.join(" ")}</dd>
+          <dt>
+            <Concept term="凶煞">{t("凶煞宜忌", "Baleful spirits")}</Concept>
+          </dt>
+          <dd>
+            <Spirits items={d.xiongSha} lucky={false} />
+          </dd>
         </div>
         <div>
-          <dt>{t("方位", "Directions")}</dt>
-          <dd>{d.positions.map((p) => `${p.label}${p.value}`).join("　")}</dd>
+          <dt>
+            <Concept term="方位">{t("方位", "Directions")}</Concept>
+          </dt>
+          <dd>
+            {d.positions.map((p, i) => (
+              <Fragment key={p.label}>
+                {i > 0 && "　"}
+                <Concept term={p.label}>{p.label}</Concept>
+                {p.value}
+              </Fragment>
+            ))}
+          </dd>
         </div>
         <div>
-          <dt>{t("胎神", "Fetal spirit")}</dt>
+          <dt>
+            <Concept term="胎神">{t("胎神", "Fetal spirit")}</Concept>
+          </dt>
           <dd>{d.taiShen}</dd>
         </div>
       </dl>
 
-      <h4>{t("时辰吉凶", "Hours")}</h4>
+      <h4>
+        <Concept term="时辰">{t("时辰吉凶", "Hours")}</Concept>
+      </h4>
       <div className="al-hours">
         {d.hours.map((h) => (
           <details key={h.name} className={h.lucky ? "good" : "bad"}>
@@ -194,9 +332,11 @@ function Detail({ d, onPick }: { d: DayDetail; onPick: (time: string) => void })
               </span>
             </summary>
             <p>
-              {t("宜：", "Good for: ")}{yiji(h.yi)}
+              {t("宜：", "Good for: ")}
+              <Acts items={h.yi} />
               <br />
-              {t("忌：", "Avoid: ")}{yiji(h.ji)}
+              {t("忌：", "Avoid: ")}
+              <Acts items={h.ji} />
               <br />
               冲{h.chong} 煞{h.sha}
             </p>
@@ -221,6 +361,7 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
   const [range, setRange] = useState(90);
   const [onlyHuangdao, setOnlyHuangdao] = useState(true);
   const [searching, setSearching] = useState(false);
+  const notes = useFestivalNotes();
   const { en, t } = useI18n();
 
   // 默认本机计算；配置了独立万年历服务时经 /api/almanac 取（见 lib/almanacSource.ts）
@@ -285,11 +426,16 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
           </div>
         ))}
         {cells.map((c) => {
+          // 管理员按农历日期加的节日（名字配对的已在历法库的节日里）
+          const added = notesForDay(c.date, [], notes);
+          const has = (r: Religion) => added.some((n) => n.religion === r);
           const marks = [
-            c.festivals.buddhist.length > 0 && "fo",
-            c.festivals.taoist.length > 0 && "dao",
-            c.festivals.confucian.length > 0 && "ru",
+            (c.festivals.buddhist.length > 0 || has("buddhist")) && "fo",
+            (c.festivals.taoist.length > 0 || has("taoist")) && "dao",
+            (c.festivals.confucian.length > 0 || has("confucian")) && "ru",
           ].filter(Boolean) as string[];
+          const [label, labelKind] =
+            c.labelKind === "lunar" && added[0] ? [shortSaint(added[0].name), "saint"] : [c.label, c.labelKind];
           return (
             <button
               key={c.date}
@@ -303,7 +449,7 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
                 <span className={`al-hol ${c.holiday.work ? "work" : ""}`}>{c.holiday.work ? t("班", "W") : t("休", "H")}</span>
               )}
               <span className="al-day">{c.day}</span>
-              <span className={`al-label ${c.labelKind}`}>{c.label}</span>
+              <span className={`al-label ${labelKind}`}>{label}</span>
               <span className="al-marks">
                 {c.huangdao && <i className="hd" title={t("黄道日", "Auspicious (黄道) day")} />}
                 {marks.map((m) => (
@@ -315,14 +461,14 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
         })}
       </div>
       <p className="al-legend hint">
-        <span><i className="hd" />{t("黄道日", "Auspicious day")}</span>
-        <span><i className="fo" />{t("佛教", "Buddhist")}</span>
-        <span><i className="dao" />{t("道教", "Taoist")}</span>
-        <span><i className="ru" />{t("儒家", "Confucian")}</span>
+        <span><i className="hd" /><Concept term="黄道">{t("黄道日", "Auspicious day")}</Concept></span>
+        <span><i className="fo" /><Concept term="佛教">{t("佛教", "Buddhist")}</Concept></span>
+        <span><i className="dao" /><Concept term="道教">{t("道教", "Taoist")}</Concept></span>
+        <span><i className="ru" /><Concept term="儒家">{t("儒家", "Confucian")}</Concept></span>
         <span>{t("休/班：法定假日与调休", "H/W: China public holiday / make-up workday")}</span>
       </p>
 
-      {detail && <Detail d={detail} onPick={onPick} />}
+      {detail && <Detail d={detail} notes={notes} onPick={onPick} />}
 
       <h2>{t("择日", "Pick a date")}</h2>
       <div className="al-find">
@@ -360,6 +506,7 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
           {t("查找吉日", "Find good days")}
         </button>
       </div>
+      <p className="hint">{tipFor("activity", activity, en)}</p>
       {searching && (
         <>
           <p className="hint">
@@ -377,8 +524,12 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
                   {g.date} {en ? weekdayEn(g.date) : g.week}
                 </button>{" "}
                 {t("农历", "lunar ")}
-                {g.lunar} · {g.tianShen}
-                {g.huangdao ? "黄道" : "黑道"} · {g.zhiXing}日 · 冲{g.chong}
+                {g.lunar} ·{" "}
+                <Tip text={`${tipFor("tianShen", g.tianShen, en) ?? ""} ${tipFor("concept", g.huangdao ? "黄道" : "黑道", en)}`}>
+                  {g.tianShen}
+                  {g.huangdao ? "黄道" : "黑道"}
+                </Tip>{" "}
+                · <Tip text={tipFor("zhiXing", g.zhiXing, en)}>{g.zhiXing}日</Tip> · 冲{g.chong}
               </li>
             ))}
           </ul>

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from . import accounts, auth
 from .analysis import build_prompt, make_backend, stream_analysis
-from . import chuxing, community, remedies, storage, yangpan
+from . import chuxing, community, festivals, remedies, storage, yangpan
 from .facts import describe
 from .screen import reject_reason
 from .yinpan import Chart, YearBy, compute, moment
@@ -301,6 +301,38 @@ def admin_set_plan(email: Email, body: AccountUpdate) -> dict:
 def admin_remove(email: Email) -> dict:
     """删除账户：不在 ALLOWED_EMAILS 里的就不能再登录；历史记录保留。"""
     accounts.remove(email.lower())
+    return {"ok": True}
+
+
+# ---- 宗教节日资料（管理员编辑，万年历显示） ----
+
+FestivalId = Annotated[str, Path(pattern=festivals.ID_PATTERN)]
+
+
+@app.get("/api/festivals")
+def festival_list(user: UserEmail) -> dict:
+    return {"festivals": [festivals.public(f) for f in festivals.list_all()]}
+
+
+@app.get("/api/admin/festivals", dependencies=[Depends(require_admin)])
+def admin_festivals() -> dict:
+    storage.container()
+    return {"festivals": festivals.list_all()}
+
+
+@app.post("/api/admin/festivals")
+def admin_festival_add(body: festivals.FestivalIn, admin: Annotated[str, Depends(require_admin)]) -> dict:
+    return festivals.create(body, admin)
+
+
+@app.put("/api/admin/festivals/{festival_id}")
+def admin_festival_edit(festival_id: FestivalId, body: festivals.FestivalIn, admin: Annotated[str, Depends(require_admin)]) -> dict:
+    return festivals.update(festival_id, body, admin)
+
+
+@app.delete("/api/admin/festivals/{festival_id}", dependencies=[Depends(require_admin)])
+def admin_festival_remove(festival_id: FestivalId) -> dict:
+    festivals.remove(festival_id)
     return {"ok": True}
 
 

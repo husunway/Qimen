@@ -1,9 +1,10 @@
 import logging
+import time
 from datetime import datetime
 from typing import Annotated, Literal
 from zoneinfo import available_timezones
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Path, Query, Response
+from fastapi import BackgroundTasks, Cookie, Depends, FastAPI, HTTPException, Path, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
@@ -14,7 +15,7 @@ from . import chuxing, community, festival_ai, festivals, remedies, storage, yan
 from .facts import describe
 from .screen import reject_reason
 from .yinpan import Chart, YearBy, compute, moment
-from .i18n import LangMiddleware, tr
+from .i18n import LangMiddleware, is_en, tr
 
 # 整站只对登录的授权账号开放：除 /api/auth/* 外，每个接口都要过 auth.require_user
 app = FastAPI(title="奇门遁甲排盘 API")
@@ -309,9 +310,42 @@ def admin_remove(email: Email) -> dict:
 FestivalId = Annotated[str, Path(pattern=festivals.ID_PATTERN)]
 
 
+TRANSLATE_BATCH = 3  # 每次后台补译几条，免得一次请求跑太久
+TRANSLATE_RETRY_SECONDS = 300
+_translate = {"running": False, "last": 0.0}
+
+
+async def _translate_missing() -> None:
+    """后台补译缺英文的节日资料（多为加英文栏之前存的），译好只写英文栏；期间资料被改过就跳过"""
+    try:
+        backend = make_backend()
+        todo = [f for f in await run_in_threadpool(festivals.list_all) if festivals.FestivalIn.model_validate(f).missing_english()]
+        for item in todo[:TRANSLATE_BATCH]:
+            body = festivals.FestivalIn.model_validate(item)
+            await festival_ai.fill_english(backend, body)
+            english = {k: getattr(body, k) for k in festivals.ENGLISH_FIELDS}
+            await run_in_threadpool(festivals.set_english, item["id"], english, item["updated"])
+            log.info("festival %s translated in background", item["id"])
+    except Exception:
+        log.exception("festival background translation failed")
+    finally:
+        _translate["running"] = False
+
+
 @app.get("/api/festivals")
-def festival_list(user: UserEmail) -> dict:
-    return {"festivals": [festivals.public(f) for f in festivals.list_all()]}
+def festival_list(user: UserEmail, background: BackgroundTasks) -> dict:
+    items = festivals.list_all()
+    # 有人看英文或对照版、而有资料还没英文：后台用 AI 补译（失败的 5 分钟内不再试）
+    if (
+        is_en()
+        and not _translate["running"]
+        and time.monotonic() - _translate["last"] > TRANSLATE_RETRY_SECONDS
+        and any(festivals.FestivalIn.model_validate(f).missing_english() for f in items)
+        and make_backend() is not None
+    ):
+        _translate.update(running=True, last=time.monotonic())
+        background.add_task(_translate_missing)
+    return {"festivals": [festivals.public(f) for f in items]}
 
 
 @app.get("/api/admin/festivals", dependencies=[Depends(require_admin)])

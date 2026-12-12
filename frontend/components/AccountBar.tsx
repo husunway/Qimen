@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ACCOUNT_CHANGED, fetchAccount, type AccountStatus } from "@/lib/account";
-import { tr, useT } from "@/lib/i18n";
+import { tr, useLang, useT } from "@/lib/i18n";
 
 const used = (n: number, limit: number | null) => (limit === null ? `${n}${tr("（不限）", " (unlimited)")}` : `${n}/${limit}`);
 
@@ -11,6 +11,7 @@ const used = (n: number, limit: number | null) => (limit === null ? `${n}${tr("�
 export function AccountBar() {
   const [status, setStatus] = useState<AccountStatus | null>(null);
   const t = useT();
+  const lang = useLang(); // 订阅名由后端按语言给，换语言时重取
 
   useEffect(() => {
     let cancelled = false;
@@ -24,7 +25,7 @@ export function AccountBar() {
       cancelled = true;
       window.removeEventListener(ACCOUNT_CHANGED, load);
     };
-  }, []);
+  }, [lang]);
 
   if (!status || status.plan === "local") return null;
   return (

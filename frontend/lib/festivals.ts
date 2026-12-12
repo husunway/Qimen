@@ -3,6 +3,7 @@
  * 名字与历法库的节日同名时附在那个节日上；填了农历月日的，在那天显示（即使历法库没有）。
  */
 import { lunarMonthDay } from "./almanac";
+import { festivalEn } from "./almanacEn";
 import { type Lang, tr } from "./i18n";
 
 export type Religion = "buddhist" | "taoist" | "confucian" | "other";
@@ -87,16 +88,22 @@ export function notesForDay(iso: string, names: string[], notes: FestivalNote[])
   return notes.filter((n) => (!leap && n.month === month && n.day === day) || names.includes(n.name));
 }
 
-/** 按语言取节日资料的名字、简介、仪轨：中文版用中文，英文版用英文（没有英文时退回中文），对照版两种都给 */
-export function noteIn(n: FestivalNote, lang: Lang): { name: string; intro: string; ritual: string } {
-  const en = { name: n.name_en || n.name, intro: n.intro_en || n.intro, ritual: n.ritual_en || n.ritual };
-  if (lang === "zh") return { name: n.name, intro: n.intro, ritual: n.ritual };
-  if (lang === "en") return en;
-  const pair = (zh: string, e: string) => (zh && e && zh !== e ? `${zh}
-${e}` : zh || e);
+export type NoteText = { name: string; intro: string; ritual: string; untranslated: boolean };
+
+/**
+ * 按语言取节日资料的名字、简介、仪轨：中文版用中文；英文版只用英文，还没译的栏留空、untranslated 为 true
+ * （服务器会在后台补译）；对照版两种都给。
+ */
+export function noteIn(n: FestivalNote, lang: Lang): NoteText {
+  const untranslated = (!!n.intro && !n.intro_en) || (!!n.ritual && !n.ritual_en);
+  if (lang === "zh") return { name: n.name, intro: n.intro, ritual: n.ritual, untranslated: false };
+  const nameEn = n.name_en || festivalEn(n.name) || "";
+  if (lang === "en") return { name: nameEn || n.name, intro: n.intro_en, ritual: n.ritual_en, untranslated };
+  const pair = (zh: string, e: string) => (zh && e && zh !== e ? `${zh}\n${e}` : zh || e);
   return {
-    name: n.name_en && n.name_en !== n.name ? `${n.name} ${n.name_en}` : n.name,
+    name: nameEn && nameEn !== n.name ? `${n.name} ${nameEn}` : n.name,
     intro: pair(n.intro, n.intro_en),
     ritual: pair(n.ritual, n.ritual_en),
+    untranslated: false,
   };
 }

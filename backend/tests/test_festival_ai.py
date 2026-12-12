@@ -152,3 +152,27 @@ def test_admin_only_and_needs_key(ai, client, monkeypatch):
     assert post().status_code == 503
     assert post({**BODY, "mode": "rewrite"}).status_code == 422
     assert not calls
+
+
+def test_old_notes_get_translated_in_background(ai, client, box, monkeypatch):  # noqa: F811
+    from qimen import api
+
+    _, calls = ai
+    monkeypatch.setattr(api, "_translate", {"running": False, "last": 0.0})
+    # 加英文栏之前存的资料：没有英文
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    note = {"name": "阿弥陀佛圣诞", "religion": "buddhist", "month": 11, "day": 17, "intro": "纪念阿弥陀佛。", "ritual": "念佛。"}
+    saved = client.post("/api/admin/festivals", json=note).json()
+    assert saved["english_missing"] is True
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+
+    # 中文版不触发
+    assert client.get("/api/festivals").json()["festivals"][0]["intro_en"] == "" and not calls
+    # 英文版：这次先回原样，后台译好写回
+    client.cookies.set("qimen-lang", "en")
+    first = client.get("/api/festivals").json()["festivals"][0]
+    assert first["intro_en"] == "" and len(calls) == 1
+    item = client.get("/api/festivals").json()["festivals"][0]
+    assert (item["name_en"], item["intro_en"], item["ritual_en"]) == (REPLY["name_en"], REPLY["intro_en"], REPLY["ritual_en"])
+    assert item["updated"] == saved["updated"] and item["intro"] == note["intro"]
+    assert len(calls) == 1  # 都有英文了就不再调用

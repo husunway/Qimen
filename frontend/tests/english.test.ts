@@ -86,3 +86,23 @@ test("toEnglish 去掉中文、并好术语", () => {
   assert.equal(toEnglish("  no Chinese "), "  no Chinese ");
   for (const x of [...seen.yiji, ...seen.spirit, ...seen.tianShen, ...seen.naYin]) assert.ok(!CJK.test(toEnglish(x)), x);
 });
+
+test("英文版的悬停说明没有汉字", async () => {
+  const { tipFor, spiritFallback } = await import("../lib/almanacTips.ts");
+  const bad: string[] = [];
+  const check = (x: string | undefined, what: string) => x && CJK.test(x) && bad.push(`${what}: ${x.slice(0, 60)}`);
+  const concepts = ["值星", "民俗", "节气", "黄道", "黑道", "佛历", "佛教", "儒家", "农历", "冲煞", "凶煞", "吉神", "宜", "忌", "干支",
+    "彭祖百忌", "斋日", "方位", "时辰", "生肖", "纳音", "胎神", "道历", "道教", "班", "休", ...seen.position];
+  for (const c of concepts) check(tipFor("concept", c, "en"), c);
+  for (const x of seen.yiji) check(tipFor("activity", x, "en"), x);
+  for (const x of seen.tianShen) check(tipFor("tianShen", x, "en"), x);
+  for (const x of seen.zhiXing) check(tipFor("zhiXing", x, "en"), x);
+  for (const x of [...seen.festival, ...seen.term]) check(tipFor("festival", x, "en"), x);
+  for (const x of seen.zhai) check(tipFor("zhai", x, "en"), x);
+  for (const x of seen.xiu) check(tipFor("xiu", x, "en", "吉"), x);
+  for (const x of seen.spirit) {
+    check(tipFor("spirit", x, "en"), x);
+    check(spiritFallback(true, x, "en"), x);
+  }
+  assert.deepEqual(bad, []);
+});

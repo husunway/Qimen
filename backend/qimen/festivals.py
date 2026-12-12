@@ -159,6 +159,22 @@ def update(festival_id: str, body: FestivalIn, editor: str) -> dict:
     return _update(change)
 
 
+ENGLISH_FIELDS = ("name_en", "intro_en", "ritual_en")
+
+
+def set_english(festival_id: str, english: dict, updated: str) -> None:
+    """后台补译用：只填还空着的英文栏，不改编辑人和时间；资料在翻译期间被改过（updated 变了）就不写"""
+
+    def change(items: list[dict]) -> None:
+        for f in items:
+            if f["id"] == festival_id and f.get("updated") == updated:
+                for k in ENGLISH_FIELDS:
+                    if not f.get(k) and english.get(k):
+                        f[k] = english[k]
+
+    _update(change)
+
+
 def remove(festival_id: str) -> None:
     storage.container()
 

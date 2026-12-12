@@ -104,9 +104,9 @@ export const SPIRIT_EN: Record<string, string> = {
   无: "none",
   // 吉神
   月空: "Month Void", 母仓: "Mother Granary", 三合: "Three Harmonies", 天喜: "Heavenly Joy", 天医: "Heavenly Doctor", 玉宇: "Jade Palace",
-  除神: "Clearing Spirit", 青龙: "Azure Dragon", 鸣吠: "Calling Bark", 月德合: "Month Virtue Union", 金堂: "Golden Hall", 明堂: "Bright Hall",
+  除神: "Clearing Spirit", 青龙: "Azure Dragon", 鸣吠: "Crowing and Barking", 月德合: "Month Virtue Union", 金堂: "Golden Hall", 明堂: "Bright Hall",
   时阳: "Seasonal Yang", 生气: "Vital Qi", 王日: "King Day", 官日: "Official Day", 敬安: "Respectful Peace", 金匮: "Golden Casket",
-  鸣吠对: "Calling Bark Opposite", 月恩: "Month Grace", 守日: "Guarding Day", 不将: "Bujiang", 要安: "Essential Peace", 时德: "Seasonal Virtue",
+  鸣吠对: "Crowing and Barking Pair", 月恩: "Month Grace", 守日: "Guarding Day", 不将: "Bujiang", 要安: "Essential Peace", 时德: "Seasonal Virtue",
   相日: "Minister Day", 吉期: "Lucky Period", 五合: "Five Unions", 民日: "People Day", 天巫: "Heavenly Shaman", 福德: "Fortune and Virtue",
   天仓: "Heavenly Granary", 宝光: "Precious Light", 四相: "Four Ministers", 天马: "Heavenly Horse", 天德合: "Heavenly Virtue Union",
   时阴: "Seasonal Yin", 六仪: "Six Rites", 玉堂: "Jade Hall", 解神: "Releasing Spirit", 普护: "Universal Protection", 阳德: "Yang Virtue",

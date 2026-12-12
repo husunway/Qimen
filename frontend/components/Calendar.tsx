@@ -304,6 +304,7 @@ function Detail({ d, notes, onPick }: { d: DayDetail; notes: FestivalNote[]; onP
                     {text.ritual}
                   </p>
                 )}
+                {text.untranslated && <p className="hint">The English description is being translated. Check back later.</p>}
               </article>
             );
           })}

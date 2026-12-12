@@ -111,4 +111,4 @@ export function leaders(answers: Answer[], minStars: number): Set<string> {
 }
 
 export const placeText = (s: Settings) =>
-  `${cityLabel(s.city, getLang() === "en") || (s.trueSolar ? `${tr("经度", "longitude")} ${s.longitude}` : "")}${s.trueSolar ? tr(" · 真太阳时", " · true solar time") : ""} · ${s.tz}`;
+  `${cityLabel(s.city, getLang()) || (s.trueSolar ? `${tr("经度", "longitude")} ${s.longitude}` : "")}${s.trueSolar ? tr(" · 真太阳时", " · true solar time") : ""} · ${s.tz}`;

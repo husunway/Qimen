@@ -4,7 +4,8 @@
  */
 
 import { PATTERN_EN } from "@/lib/chuxingEn";
-import { useLang, useT } from "@/lib/i18n";
+import { toEnglish } from "@/lib/english";
+import { useLang, useT, type Lang } from "@/lib/i18n";
 
 const SOURCES = {
   yanbo: {
@@ -223,7 +224,7 @@ const EN: Record<string, { rule: string; plain: string; note?: string; quotes: s
     plain:
       "乙 is Wood and 震 is the Wood palace; 丙 is Fire and 离 the Fire palace; 丁 goes to 兑, which is Metal. The classic calls 乙 in 震 the White Rabbit roaming its palace, good for building, audiences and travel; 丙 in 离 is at its peak, good except in the 子 and 午 值符 hours; 丁 in 兑 is where fire dies and metal thrives, so it can go either way.",
     note:
-      "The name “升殿” (ascending the hall) appears in neither 烟波钓叟歌 nor 遁甲演义; the lines above are the closest. Only 乙 in 震 is called plainly good; 丙 in 离 is conditional, and 丁 in 兑 can go either way, so not all three are lucky. The travel method's examples include 乙 and 丁 ascending the hall; 丙 has no example and was added here by the same pattern.",
+      "The name “ascending the hall” (升殿) appears in neither 烟波钓叟歌 nor 遁甲演义; the lines above are the closest. Only 乙 in 震 is called plainly good; 丙 in 离 is conditional, and 丁 in 兑 can go either way, so not all three are lucky. The travel method's examples include 乙 and 丁 ascending the hall; 丙 has no example and was added here by the same pattern.",
   },
   zha: {
     rule: "The heaven stem is a Wonder, and the palace deity is 太阴 (True Deception), 六合 (Rest Deception) or 九地 (Double Deception).",
@@ -349,7 +350,7 @@ export function JigeGuide() {
 
 /** 学习页：整页展开，带目录 */
 export function JigeLesson({ onOpenChuxing }: { onOpenChuxing: () => void }) {
-  const { en, t } = useI18n();
+  const { lang, t } = useI18n();
   return (
     <section className="jige learn-jige" aria-label={t("出行吉格", "Travel patterns")}>
       <h2>{t("出行吉格", "Lucky patterns in travel timing")}</h2>
@@ -364,7 +365,7 @@ export function JigeLesson({ onOpenChuxing }: { onOpenChuxing: () => void }) {
         <ol>
           {ENTRIES.map((e) => (
             <li key={e.id}>
-              <a href={`#learn-jige-${e.id}`}>{names(e, en)}</a>{" "}
+              <a href={`#learn-jige-${e.id}`}>{names(e, lang)}</a>{" "}
               <span className={`jige-verdict ${e.verdict}`}>{t(...VERDICTS[e.verdict])}</span>
             </li>
           ))}
@@ -381,40 +382,71 @@ export function JigeLesson({ onOpenChuxing }: { onOpenChuxing: () => void }) {
 }
 
 function useI18n() {
-  const en = useLang() === "en";
-  return { en, t: (zh: string, e: string) => (en ? e : zh) };
+  const lang = useLang();
+  return { lang, en: lang === "en", t: useT() };
 }
 
-const names = (e: Entry, en: boolean) =>
-  en ? e.names.map((n) => `${n} (${PATTERN_EN[n] ?? n})`).join(", ") : e.names.join("、");
+/** 吉格名：中文「真诈、休诈」；对照「真诈 (True Deception)」；英文「True Deception」 */
+const names = (e: Entry, lang: Lang) =>
+  lang === "zh"
+    ? e.names.join("、")
+    : lang === "en"
+      ? e.names.map((n) => PATTERN_EN[n] ?? toEnglish(n)).join(", ")
+      : e.names.map((n) => `${n} (${PATTERN_EN[n] ?? n})`).join(", ");
+
+/** 长段落：中文版中文；英文版英文；对照版中文在上、英文在下 */
+function Two({ zh, en }: { zh: string; en: string }) {
+  const lang = useLang();
+  if (lang === "zh") return zh;
+  if (lang === "en") return toEnglish(en);
+  return (
+    <>
+      {zh}
+      <span className="bi-en">{en}</span>
+    </>
+  );
+}
+
+/** 卷一〈…〉 → vol. 1 */
+const whereEn = (w: string) =>
+  toEnglish(
+    w
+      .replace(/〈.*?〉/g, "")
+      .replace(/卷([一二三四五六七八九十]+)/, (_, n: string) => `vol. ${"一二三四五六七八九十".indexOf(n) + 1}`)
+      .replace(/用途$/, "uses")
+      .replace(/例$/, "example"),
+  ).trim();
+
+/** 书名：英文版去掉中文书名，只留括号里的英文 */
+const sourceEn = (s: string) => s.replace(/^[^\u0000-\u007f]+\s*\((.*)\)$/, "$1").replace(/^[^\u0000-\u007f]+\s*(vol\.)/, "$1");
 
 function Entries({ prefix }: { prefix: string }) {
-  const { en, t } = useI18n();
+  const { lang, en, t } = useI18n();
   return (
     <>
       {ENTRIES.map((e) => (
         <article key={e.id} id={`${prefix}-${e.id}`} className="jige-entry">
           <h3>
-            {names(e, en)} <span className={`jige-verdict ${e.verdict}`}>{t(...VERDICTS[e.verdict])}</span>
+            {names(e, lang)} <span className={`jige-verdict ${e.verdict}`}>{t(...VERDICTS[e.verdict])}</span>
           </h3>
           <p>
             <b>{t("本站判定：", "How this site detects it: ")}</b>
-            {en ? EN[e.id].rule : e.rule}
+            <Two zh={e.rule} en={EN[e.id].rule} />
           </p>
           {e.quotes.length > 0 && (
             <ul className="jige-quotes">
               {e.quotes.map((q, i) => (
                 <li key={i}>
                   <blockquote>
-                    {q.text}
-                    {en && EN[e.id].quotes[i] && <span className="quote-en">{EN[e.id].quotes[i]}</span>}
+                    {en ? toEnglish(EN[e.id].quotes[i] ?? q.text) : q.text}
+                    {lang === "bi" && EN[e.id].quotes[i] && <span className="quote-en">{EN[e.id].quotes[i]}</span>}
                   </blockquote>
                   <cite>
                     ——
                     <a href={SOURCES[q.source].url} target="_blank" rel="noreferrer">
-                      {en ? SOURCE_EN[q.source] : SOURCES[q.source].title}
+                      {lang === "zh" ? SOURCES[q.source].title : en ? sourceEn(SOURCE_EN[q.source]) : SOURCE_EN[q.source]}
                     </a>
-                    {q.where && ` ${q.where}`}
+                    {q.where && ` ${en ? whereEn(q.where) : q.where}`}
                   </cite>
                 </li>
               ))}
@@ -422,12 +454,12 @@ function Entries({ prefix }: { prefix: string }) {
           )}
           <p>
             <b>{t("白话：", "In plain words: ")}</b>
-            {en ? EN[e.id].plain : e.plain}
+            <Two zh={e.plain} en={EN[e.id].plain} />
           </p>
           {e.note && (
             <p className="jige-note">
               <b>{t("说明：", "Note: ")}</b>
-              {en ? EN[e.id].note : e.note}
+              <Two zh={e.note} en={EN[e.id].note ?? e.note} />
             </p>
           )}
         </article>

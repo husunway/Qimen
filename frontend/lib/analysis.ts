@@ -1,6 +1,6 @@
 import { accountChanged } from "./account";
 import type { Settings } from "./yinpan";
-import { tr } from "./i18n";
+import { getLang, tr } from "./i18n";
 
 export type Asker = {
   question: string;
@@ -103,7 +103,7 @@ export function reportHtml(node: HTMLElement, name: string): string {
   const copy = node.cloneNode(true) as HTMLElement;
   copy.querySelectorAll(".report-actions, .plate-toggles, [role=status]").forEach((el) => el.remove());
   return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="${getLang() === "en" ? "en" : "zh-CN"}" data-lang="${getLang()}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

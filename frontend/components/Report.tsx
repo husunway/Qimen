@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { downloadHtml, printPdf, reportName } from "@/lib/analysis";
 import { useT } from "@/lib/i18n";
+import { ganzhiEn, lunarDateEn } from "@/lib/terms";
 import { reportUrl } from "@/lib/records";
 import type { ReportData } from "./AnalysisPanel";
 import { PlateView } from "./PlateView";
@@ -42,7 +43,7 @@ export function Report({ data, elapsed, ref: node, onSave }: Props) {
         <p className="hint">
           {t(
             `起局 ${time}（当地时间），农历${data.chart.lunar.year}年${data.chart.lunar.text}，${plate.dun}遁${plate.ju}局`,
-            `Cast ${time} (local time), lunar ${data.chart.lunar.year}年${data.chart.lunar.text}, ${plate.dun === "阳" ? "Yang" : "Yin"} Dun Ju ${plate.ju}`,
+            `Cast ${time} (local time), lunar ${ganzhiEn(data.chart.lunar.year)} year, ${lunarDateEn(data.chart.lunar.text)}, ${plate.dun === "阳" ? "Yang" : "Yin"} Dun Ju ${plate.ju}`,
           )}
         </p>
       </header>

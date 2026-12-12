@@ -96,7 +96,7 @@ export function PaipanGuideEn({ onOpenExample }: Props) {
           <li>The <b>year pillar</b> changes at 立春 (Start of Spring), not Lunar New Year.</li>
           <li>The <b>month pillar</b> changes at each “jie” solar term (立春, 惊蛰, 清明…), not at the lunar new moon.</li>
           <li>
-            The <b>day pillar</b> runs through the sixty-day cycle; the <b>hour pillar</b> follows from the day stem (the 五鼠遁 rule).
+            The <b>day pillar</b> runs through the sixty-day cycle; the <b>hour pillar</b> follows from the day stem (the Five Rats rule, 五鼠遁).
           </li>
           <li>The <b>lunar date</b> is used to find the Ju number (next step).</li>
         </ul>

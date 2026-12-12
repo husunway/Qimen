@@ -5,6 +5,8 @@
  */
 import lunar from "lunar-javascript";
 import type { Lunar } from "lunar-javascript";
+import { YIJI_EN } from "./almanacEn.ts";
+import type { Lang } from "./i18n.ts";
 
 // lunar-javascript 的佛历、道历、节假日接口不在 lib/lunar-javascript.d.ts 里，这里就地声明用到的部分
 type Named = { getName(): string };
@@ -415,25 +417,7 @@ export function findDays(activity: string, from: string, days: number, onlyHuang
 }
 
 /** 英文版：常见宜忌事项的意思；黄历用语本身保留中文 */
-export const YIJI_EN: Record<string, string> = {
-  嫁娶: "wedding", 纳采: "betrothal gifts", 订盟: "engagement", 祭祀: "offerings", 祈福: "praying for blessings",
-  求嗣: "praying for children", 开光: "consecration", 出行: "travel", 赴任: "taking up a post", 入学: "starting school",
-  开市: "opening a business", 立券: "signing contracts", 交易: "trading", 纳财: "receiving money", 动土: "breaking ground",
-  修造: "building and repairs", 上梁: "raising the ridge beam", 入宅: "moving in", 移徙: "moving house", 安床: "placing a bed",
-  作灶: "building a stove", 栽种: "planting", 求医: "seeing a doctor", 沐浴: "bathing", 理发: "haircut",
-  会亲友: "visiting family and friends", 安葬: "burial", 破土: "breaking ground for a grave", 诸事不宜: "nothing advisable",
-  解除: "clearing away", 扫舍: "cleaning the house", 余事勿取: "nothing else", 馀事勿取: "nothing else", 出火: "moving the hearth", 拆卸: "demolition",
-  竖柱: "raising pillars", 开仓: "opening the granary", 出货财: "shipping goods", 纳畜: "buying livestock", 牧养: "raising animals",
-  捕捉: "trapping", 畋猎: "hunting", 结网: "net making", 取渔: "fishing", 伐木: "felling trees", 修坟: "repairing graves",
-  启钻: "exhumation", 入殓: "encoffining", 除服: "ending mourning", 成服: "beginning mourning", 移柩: "moving a coffin",
-  谢土: "thanking the earth", 开池: "digging a pond", 开渠: "digging a channel", 穿井: "digging a well", 造仓: "building a granary",
-  造屋: "building a house", 盖屋: "roofing", 起基: "laying foundations", 定磉: "setting pillar bases", 安门: "hanging doors",
-  修门: "repairing doors", 平治道涂: "road repair", 筑堤: "building dikes", 补垣: "mending walls", 塞穴: "blocking holes",
-  斋醮: "Taoist rites", 塑绘: "making statues and paintings", 裁衣: "tailoring", 冠笄: "coming-of-age rite", 问名: "asking names (betrothal)",
-  安机械: "installing machinery", 经络: "weaving", 酝酿: "brewing", 进人口: "taking on people", 分居: "separating households",
-  词讼: "lawsuits", 置产: "buying property", 合帐: "settling accounts", 开柱眼: "drilling post holes", 掘井: "digging a well",
-  治病: "treating illness", 针灸: "acupuncture", 雕刻: "carving", 归宁: "visiting parents", 求财: "seeking wealth",
-};
-
 /** 「嫁娶」→「嫁娶 wedding」，查不到原样 */
-export const yijiLabel = (x: string, en: boolean) => (en && YIJI_EN[x] ? `${x} ${YIJI_EN[x]}` : x);
+/** 宜忌事项：中文「嫁娶」，对照「嫁娶 wedding」，英文「wedding」；查不到原样 */
+export const yijiLabel = (x: string, lang: Lang) =>
+  !YIJI_EN[x] || lang === "zh" ? x : lang === "en" ? YIJI_EN[x] : `${x} ${YIJI_EN[x]}`;

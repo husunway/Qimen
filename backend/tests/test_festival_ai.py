@@ -1,4 +1,4 @@
-"""管理页 AI：起草与校对节日简介、仪轨。用假的 Claude 客户端，不真的调用 API。"""
+"""管理页 AI：起草、校对、翻译节日简介和仪轨，保存时自动补英文。用假的 Claude 客户端，不真的调用 API。"""
 
 import json
 from types import SimpleNamespace
@@ -10,6 +10,11 @@ from tests.test_storage import box, client, login  # noqa: F401
 
 ADMIN = accounts.ADMIN_EMAIL
 BODY = {"mode": "draft", "name": "阿弥陀佛圣诞", "religion": "buddhist", "dates": "冬月十七"}
+EMPTY = {"intro": "", "ritual": "", "name_en": "", "intro_en": "", "ritual_en": ""}
+REPLY = {
+    "intro": "简介草稿", "ritual": "仪轨草稿",
+    "name_en": "Birthday of Amitabha Buddha", "intro_en": "Intro draft", "ritual_en": "Ritual draft",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -23,7 +28,7 @@ def fresh_cache():
 def ai(client, monkeypatch):
     """ai(reply=..., stop=...) 设定假模型的回答，返回 (发请求的函数, 收到的调用参数)"""
     calls = []
-    state = {"reply": {"intro": "简介草稿", "ritual": "仪轨草稿"}, "stop": "end_turn", "error": None}
+    state = {"reply": REPLY, "stop": "end_turn", "error": None}
 
     async def create(**kwargs):
         calls.append(kwargs)
@@ -50,36 +55,71 @@ def ai(client, monkeypatch):
     return post, calls
 
 
-def test_draft_returns_text_and_asks_for_json(ai):
+def test_draft_returns_both_languages_and_asks_for_json(ai):
     post, calls = ai
     r = post()
     assert r.status_code == 200, r.text
-    assert r.json() == {"intro": "简介草稿", "ritual": "仪轨草稿"}
+    assert r.json() == REPLY
     kw = calls[0]
     assert kw["output_config"]["format"]["type"] == "json_schema"
+    assert set(kw["output_config"]["format"]["schema"]["required"]) == set(REPLY)
     prompt = kw["messages"][0]["content"]
-    assert "阿弥陀佛圣诞" in prompt and "冬月十七" in prompt and "佛教" in prompt and "简体中文" in prompt
-    assert "不要编造" in kw["system"]
+    assert "阿弥陀佛圣诞" in prompt and "冬月十七" in prompt and "佛教" in prompt and "intro_en" in prompt
+    assert "不要编造" in kw["system"] and "英文栏里不要出现汉字" in kw["system"]
 
 
-def test_draft_builds_on_existing_text_and_english(ai, client):
+def test_draft_builds_on_existing_text(ai):
     post, calls = ai
     post({**BODY, "intro": "已有的简介"})
     assert "已有的简介" in calls[-1]["messages"][0]["content"]
-    client.cookies.set("qimen-lang", "en", domain="testserver.local", path="/")
-    post()
-    assert "用英文写" in calls[-1]["messages"][0]["content"]
 
 
 def test_polish_keeps_empty_fields_empty(ai):
     post, calls = ai
-    r = post({**BODY, "mode": "polish", "intro": "纪念阿弥陀佛的的诞辰", "ritual": ""}, reply={"intro": "纪念阿弥陀佛的诞辰。", "ritual": "AI 自己加的"})
-    assert r.json() == {"intro": "纪念阿弥陀佛的诞辰。", "ritual": ""}
+    reply = {**EMPTY, "intro": "纪念阿弥陀佛的诞辰。", "ritual": "AI 自己加的", "intro_en": "Fixed."}
+    r = post({**BODY, "mode": "polish", "intro": "纪念阿弥陀佛的的诞辰", "intro_en": "Fixd."}, reply=reply)
+    assert r.json() == {**EMPTY, "intro": "纪念阿弥陀佛的诞辰。", "intro_en": "Fixed."}
     prompt = calls[-1]["messages"][0]["content"]
     assert "纪念阿弥陀佛的的诞辰" in prompt and "不要改动意思" in prompt
     # 没有文字就不校对，也不调用 AI
     n = len(calls)
     assert post({**BODY, "mode": "polish"}).status_code == 422 and len(calls) == n
+
+
+def test_translate_fills_only_empty_english(ai):
+    post, calls = ai
+    body = {**BODY, "mode": "translate", "intro": "纪念阿弥陀佛。", "ritual": "念佛。", "ritual_en": "Mine."}
+    reply = {"intro": "改过的中文", "ritual": "x", "name_en": "Amitabha's Birthday", "intro_en": "Honors Amitabha.", "ritual_en": "AI's"}
+    r = post(body, reply=reply)
+    assert r.json() == {
+        "intro": "纪念阿弥陀佛。", "ritual": "念佛。",
+        "name_en": "Amitabha's Birthday", "intro_en": "Honors Amitabha.", "ritual_en": "Mine.",
+    }
+    assert "译成英文" in calls[-1]["messages"][0]["content"]
+    # 没有中文就不翻译
+    n = len(calls)
+    assert post({**BODY, "mode": "translate"}).status_code == 422 and len(calls) == n
+
+
+def test_saving_translates_missing_english(ai, client, box):  # noqa: F811
+    _, calls = ai
+    note = {"name": "阿弥陀佛圣诞", "religion": "buddhist", "month": 11, "day": 17, "intro": "纪念阿弥陀佛。", "ritual": ""}
+    r = client.post("/api/admin/festivals", json=note)
+    assert r.status_code == 200, r.text
+    item = r.json()
+    assert item["english_missing"] is False
+    assert item["name_en"] == REPLY["name_en"] and item["intro_en"] == REPLY["intro_en"] and item["ritual_en"] == ""
+    # 英文都有了就不再调用 AI
+    n = len(calls)
+    edited = client.put(f"/api/admin/festivals/{item['id']}", json={**note, **{k: item[k] for k in ("name_en", "intro_en")}})
+    assert edited.json()["english_missing"] is False and len(calls) == n
+
+
+def test_saving_without_ai_still_saves(ai, client, box, monkeypatch):  # noqa: F811
+    _, calls = ai
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    r = client.post("/api/admin/festivals", json={"name": "腊八", "religion": "buddhist", "intro": "腊八。"})
+    assert r.status_code == 200 and r.json()["english_missing"] is True and not calls
 
 
 @pytest.mark.parametrize("change,status", [

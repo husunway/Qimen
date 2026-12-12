@@ -52,7 +52,14 @@ main {
 h1 { font: 700 24px/1.2 var(--serif); }
 .site-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .site-head .signed-in { font-size: 13px; color: var(--muted); }
-.site-head .lang-toggle { flex: 0 0 auto; width: auto; margin-left: auto; padding: 4px 10px; font-size: 13px; min-height: 0; }
+.site-head .lang-toggle { flex: 0 0 auto; display: inline-flex; margin-left: auto; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.lang-toggle button { width: auto; min-height: 0; padding: 4px 9px; font-size: 13px; border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+.lang-toggle button + button { border-left: 1px solid var(--line); }
+.lang-toggle button.on { background: var(--ink); color: var(--bg, #fff); }
+/* 中英对照：长句中文一行、英文一行（见 lib/i18n.ts 的 both） */
+html[data-lang="bi"] body { white-space: pre-line; }
+html[data-lang="bi"] :is(textarea, pre, input, select) { white-space: normal; }
+html[data-lang="bi"] pre, html[data-lang="bi"] textarea { white-space: pre-wrap; }
 .site-head .signed-in { flex-basis: 100%; }
 .account-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 .plan-badge { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); }
@@ -477,6 +484,9 @@ i.ru { background: var(--fire); }
 .al-yiji section { display: flex; gap: 8px; padding: 8px; border-radius: 6px; }
 .al-yiji h4 { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; border-radius: 50%; color: #fff; font: 700 16px var(--serif); }
 .al-yiji p { margin: 0; line-height: 1.6; }
+/* 英文“Good / Avoid”放不进圆圈，改成胶囊形 */
+html[data-lang="en"] .al-yiji h4 { width: auto; min-width: 28px; padding: 0 8px; border-radius: 14px; font-family: inherit; font-size: 13px; }
+.nowrap { white-space: nowrap; }
 .al-yiji .yi { background: color-mix(in srgb, var(--wood) 10%, transparent); }
 .al-yiji .yi h4 { background: var(--wood); }
 .al-yiji .ji { background: color-mix(in srgb, var(--fire) 10%, transparent); }
@@ -617,4 +627,7 @@ i.ru { background: var(--fire); }
 .fest-ai { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .fest-ai button.ai { width: auto; flex: 0 0 auto; min-height: 36px; padding: 0 12px; font-size: 14px; background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
 .fest-ai button.ai:disabled { opacity: 0.5; }
+.fest-en { margin: 8px 0 0; padding: 4px 10px 8px; border: 1px dashed var(--line); border-radius: 8px; }
+.fest-en legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
 .fest-ai p { flex: 1 1 100%; margin: 0; }
+.bi-en { display: block; margin-top: 4px; color: var(--muted); }

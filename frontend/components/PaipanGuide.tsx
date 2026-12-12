@@ -4,7 +4,10 @@
  * 例题 2025-03-18 17:00 北京（真太阳时）与用神页同一个盘，每个数字都由程序排出，不是手填的。
  */
 
+import { useState } from "react";
+import { toEnglish } from "@/lib/english";
 import { useLang } from "@/lib/i18n";
+import { EnglishOnly } from "./EnglishOnly";
 import { PaipanGuideEn } from "./PaipanGuideEn";
 
 export type Props = {
@@ -22,24 +25,23 @@ const NAMES: Record<number, string> = { 1: "坎", 2: "坤", 3: "震", 4: "巽", 
 
 /** 小九宫格：cells[宫] 为该宫要显示的文字，hl 为要突出的宫 */
 export function Grid({ cells, hl = [], caption }: { cells: Record<number, string>; hl?: number[]; caption: string }) {
+  const en = useLang() === "en";
+  const conv = (x: string) => (en ? toEnglish(x) : x);
   return (
     <figure className="pp-grid">
-      <div role="table" aria-label={caption}>
+      <div role="table" aria-label={conv(caption)}>
         {LAYOUT.map((row, r) => (
           <div role="row" key={r}>
             {row.map((p) => (
               <div role="cell" key={p} className={hl.includes(p) ? "hl" : ""}>
-                <span className="pp-palace">
-                  {NAMES[p]}
-                  {p}
-                </span>
-                <span className="pp-text">{cells[p] ?? ""}</span>
+                <span className="pp-palace">{conv(`${NAMES[p]}${p}`)}</span>
+                <span className="pp-text">{conv(cells[p] ?? "")}</span>
               </div>
             ))}
           </div>
         ))}
       </div>
-      <figcaption>{caption}</figcaption>
+      <figcaption>{conv(caption)}</figcaption>
     </figure>
   );
 }
@@ -68,8 +70,37 @@ export const FULL: Record<number, string> = Object.fromEntries(
 const RING = "坎1 → 艮8 → 震3 → 巽4 → 离9 → 坤2 → 兑7 → 乾6 →（回到坎1）";
 
 export function PaipanGuide({ onOpenExample }: Props) {
-  const en = useLang() === "en";
-  if (en) return <PaipanGuideEn onOpenExample={onOpenExample} />;
+  const lang = useLang();
+  const [chinese, setChinese] = useState(false);
+  if (lang !== "zh" && !chinese)
+    return (
+      <>
+        {lang === "bi" && <ShowChinese on={false} toggle={() => setChinese(true)} />}
+        <EnglishOnly>
+          {PaipanGuideEn({ onOpenExample })}
+        </EnglishOnly>
+      </>
+    );
+  return (
+    <>
+      {lang === "bi" && <ShowChinese on toggle={() => setChinese(false)} />}
+      <PaipanGuideZh onOpenExample={onOpenExample} />
+    </>
+  );
+}
+
+/** 中英对照版的课文：英文版（术语附中文）与中文原文切换 */
+export function ShowChinese({ on, toggle }: { on: boolean; toggle: () => void }) {
+  return (
+    <p className="buttons">
+      <button type="button" className="toggle" onClick={toggle}>
+        {on ? "看英文版 English version" : "看中文原文 Chinese version"}
+      </button>
+    </p>
+  );
+}
+
+function PaipanGuideZh({ onOpenExample }: Props) {
   return (
     <article className="learn paipan">
       <header>

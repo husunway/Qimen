@@ -1,17 +1,19 @@
 "use client";
 
 import { PALACE_BEARING, startCompass, stopCompass, useCompass } from "@/lib/compass";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
+import { cellIn } from "@/lib/terms";
 
 const LABELS: [number, string, string][] = [
-  [1, "坎 北", "坎 N"], [8, "艮", "艮"], [3, "震 东", "震 E"], [4, "巽", "巽"],
-  [9, "离 南", "离 S"], [2, "坤", "坤"], [7, "兑 西", "兑 W"], [6, "乾", "乾"],
+  [1, "坎 北", "Kan N"], [8, "艮", "Gen"], [3, "震 东", "Zhen E"], [4, "巽", "Xun"],
+  [9, "离 南", "Li S"], [2, "坤", "Kun"], [7, "兑 西", "Dui W"], [6, "乾", "Qian"],
 ];
 
 /** 指南针：红色箭头指向吉方；手机平放、转身让箭头朝向正前方即是 */
 export function Compass({ palace, direction }: { palace: number; direction: string }) {
   const compass = useCompass();
   const t = useT();
+  const lang = useLang();
   const bearing = PALACE_BEARING[palace];
   const live = compass.status === "on";
   const heading = live ? compass.heading : 0;
@@ -35,7 +37,7 @@ export function Compass({ palace, direction }: { palace: number; direction: stri
                 className={p === palace ? "compass-label target" : "compass-label"}
                 transform={`rotate(${heading} ${Math.sin(a) * 70} ${-Math.cos(a) * 70})`}
               >
-                {t(zh, en)}
+                {cellIn(lang, zh, en)}
               </text>
             );
           })}

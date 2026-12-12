@@ -1,4 +1,4 @@
-"""中英文：cookie qimen-lang=en 时错误信息和化解说明用英文，其余用中文。"""
+"""三种语言：cookie qimen-lang=en 只用英文，bi 中英对照，其余用中文。"""
 
 from fastapi.testclient import TestClient
 
@@ -26,7 +26,7 @@ def test_remedies_in_english():
     assert len(zh["remedies"]) == len(en["remedies"]) > 0
     first = en["remedies"][0]
     assert first["kind"] == zh["remedies"][0]["kind"]  # 类型名保持中文，前端据此配色
-    assert first["direction"] == "southeast" and first["principle"].startswith("A void (空亡)")
+    assert first["direction"] == "southeast" and first["principle"].startswith("A void means")
     assert en["note"].startswith("Hours are local clock time")
     assert "时辰为当地钟表时间" in zh["note"]
 
@@ -47,3 +47,28 @@ def test_ai_prompt_asks_for_english_only_in_english():
     finally:
         i18n.LANG.reset(token)
     assert "# 输出语言" in prompt and "## 6. Remedies" in prompt
+
+
+def test_bilingual_shows_both():
+    assert get("/api/yinpan?time=1800-01-01T00:00", "bi").json()["detail"] == "仅支持 1900 至 2100 年\nOnly years 1900 to 2100 are supported"
+    bi = get(f"/api/yinpan/remedies?{QUERY}", "bi").json()
+    assert "时辰为当地钟表时间" in bi["note"] and "Hours are local clock time" in bi["note"]
+
+
+def test_english_has_no_chinese():
+    import re
+
+    en = get(f"/api/yinpan/remedies?{QUERY}", "en").json()
+    for r in en["remedies"]:
+        text = [r["principle"], r["image"], r["action"], *r["subjects"]] + [t["why"] for t in r["hours"] + r["days"]]
+        assert not any(re.search(r"[㐀-鿿]", x) for x in text), text
+
+
+def test_to_english():
+    from qimen.english import to_english
+
+    assert to_english("A void (空亡) means") == "A void means"
+    assert to_english("生门 (Life gate: profit)") == "Life gate (profit)"
+    assert to_english("天盘甲、地盘子") == "heaven Jia, earth Zi"
+    assert to_english("甲子") == "Jia-Zi"
+    assert to_english("no Chinese") == "no Chinese"

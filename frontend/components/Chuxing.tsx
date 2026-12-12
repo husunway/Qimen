@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { directionEn, PATTERN_EN, planEn } from "@/lib/chuxingEn";
-import { useLang } from "@/lib/i18n";
+import { directionEn, PATTERN_EN, planEn, sealEn } from "@/lib/chuxingEn";
+import { useLang, useT } from "@/lib/i18n";
 import { computeOffline } from "@/lib/offline";
-import { GATE_EN, PALACE_EN } from "@/lib/terms";
+import { GATE_EN, PALACE_EN, ganzhiEn, lunarDateEn } from "@/lib/terms";
 import { LAYOUT } from "@/lib/palaces";
 import { downloadIcs, googleCalendarUrl, hourSpan } from "@/lib/calendar";
 import { Compass } from "./Compass";
@@ -23,21 +23,27 @@ const GATE_PALACES = {
 } as const;
 const SOURCED = ["开", "休", "生"]; // 原文有实例的门
 
-/** 组件里取当前语言的 t() 和是否英文 */
+/** 组件里取当前语言的 t()；en：英文版（不留汉字）；gloss：有英文（对照或英文） */
 function useI18n() {
-  const en = useLang() === "en";
-  return { en, t: (zh: string, e: string) => (en ? e : zh) };
+  const lang = useLang();
+  const t = useT();
+  return { lang, en: lang === "en", gloss: lang !== "zh", t };
+}
+
+/** 门名：开门 / 开门 Open / Open gate */
+function gateLabel(lang: string, g: string) {
+  return lang === "zh" ? `${g}门` : lang === "en" ? `${GATE_EN[g]} gate` : `${g}门 ${GATE_EN[g]}`;
 }
 
 function Head({ h }: { h: ChuxingHour }) {
-  const { en, t } = useI18n();
+  const { en, gloss, t } = useI18n();
   return (
     <>
       <span className="cx-hour">
-        {h.hour}{t("时", " hour")} <span className="hint">{h.range}</span>
+        {en ? ganzhiEn(h.hour) : h.hour}{t("时", " hour")} <span className="hint">{h.range}</span>
       </span>
       {h.score !== null && <span className="cx-score">{h.score}{t(" 分", " pts")}</span>}
-      {h.good && <span className="cx-dir">{en ? directionEn(h.direction) : h.direction}</span>}
+      {h.good && <span className="cx-dir">{gloss ? directionEn(h.direction) : h.direction}</span>}
     </>
   );
 }
@@ -48,8 +54,8 @@ const REMIND_CHOICES = [0, 10, 15, 30, 60];
 type Remind = { tz: string; minutes: number };
 
 function Detail({ h, remind }: { h: ChuxingHour; remind: Remind }) {
-  const { en, t } = useI18n();
-  const dir = en ? directionEn(h.direction) : h.direction;
+  const { lang, en, gloss, t } = useI18n();
+  const dir = gloss ? directionEn(h.direction) : h.direction;
   return (
     <div className="cx-detail">
       <p className="cx-hint">{h.hint}</p>
@@ -57,7 +63,7 @@ function Detail({ h, remind }: { h: ChuxingHour; remind: Remind }) {
       <p className="cx-remind">
         <button
           type="button"
-          onClick={() => downloadIcs([h], remind.tz, remind.minutes, `${t("吉时", "lucky-hour")}-${h.time.slice(0, 10)}-${h.hour}`)}
+          onClick={() => downloadIcs([h], remind.tz, remind.minutes, `${t("吉时", "lucky-hour")}-${h.time.slice(0, 10)}-${en ? ganzhiEn(h.hour) : h.hour}`)}
         >
           {t("📅 加入日历", "📅 Add to calendar")}
           {remind.minutes
@@ -81,12 +87,14 @@ function Detail({ h, remind }: { h: ChuxingHour; remind: Remind }) {
               <dt>
                 {JIGE_ANCHOR[p.name] ? (
                   <button type="button" className="link" onClick={() => showJige(p.name)}>
-                    {p.name}
+                    {en ? PATTERN_EN[p.name] ?? p.name : p.name}
                   </button>
+                ) : en ? (
+                  PATTERN_EN[p.name] ?? p.name
                 ) : (
                   p.name
                 )}
-                {en && PATTERN_EN[p.name] && <small> {PATTERN_EN[p.name]}</small>}
+                {lang === "bi" && PATTERN_EN[p.name] && <small> {PATTERN_EN[p.name]}</small>}
               </dt>
               <dd>{p.meaning}</dd>
             </div>
@@ -103,7 +111,7 @@ function Detail({ h, remind }: { h: ChuxingHour; remind: Remind }) {
             {i === 0 && (
               <p className="cx-seal">
                 {t(`请用剑指向${dir}写 `, `With sword fingers, write `)}
-                <b>{h.seal}</b>
+                <b>{en && h.seal ? sealEn(h.seal) : h.seal}</b>
                 {t(`（就可将${dir}四害化解）`, ` toward the ${dir} (this dissolves the four harms there)`)}
               </p>
             )}
@@ -129,7 +137,7 @@ function NineGrid({ time, urlFor, remind }: { time: string; urlFor: (gate: Chuxi
   const [state, setState] = useState<{ key: string; plans: ChuxingPlan[] | null; error: string } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const { en, t } = useI18n();
+  const { lang, en, gloss, t } = useI18n();
   useEffect(() => {
     if (urls.some((u) => !u)) return;
     let cancelled = false;
@@ -150,7 +158,7 @@ function NineGrid({ time, urlFor, remind }: { time: string; urlFor: (gate: Chuxi
 
   // 时辰 [正中-1h, 正中+1h) 与 [起局时间, 起局时间+12h) 有重叠就算
   const start = wall(time);
-  const hours = (en ? state.plans.map(planEn) : state.plans)
+  const hours = (gloss ? state.plans.map((p) => planEn(p, en)) : state.plans)
     .flatMap((p) => p.days.flatMap((d) => d.hours))
     .filter((h) => wall(h.time) + HOUR > start && wall(h.time) - HOUR < start + 12 * HOUR)
     .filter((h) => showAll || h.good)
@@ -158,7 +166,7 @@ function NineGrid({ time, urlFor, remind }: { time: string; urlFor: (gate: Chuxi
   const key = (h: ChuxingHour) => `${h.gate}-${h.time}`;
   const selected = hours.find((h) => key(h) === picked);
   const when = (h: ChuxingHour) =>
-    `${h.time.slice(0, 10) === time.slice(0, 10) ? "" : t("明日", "tmrw ")}${h.hour}${t("时", "")} ${h.range}`;
+    `${h.time.slice(0, 10) === time.slice(0, 10) ? "" : t("明日", "tmrw ")}${en ? ganzhiEn(h.hour) : h.hour}${lang === "zh" ? "时" : ""} ${h.range}`;
 
   return (
     <>
@@ -170,16 +178,17 @@ function NineGrid({ time, urlFor, remind }: { time: string; urlFor: (gate: Chuxi
         {LAYOUT.map((n) =>
           n === 5 ? (
             <div key={n} className="cx-cell center">
-              <b>{t("中5", "中5 Center")}</b>
+              <b>{t("中5", "Center 5")}</b>
               <span className="hint">{t("开、休、生三吉门", "Lucky gates 开 休 生")}</span>
               <span className="hint">{t("今后 12 小时", "Next 12 hours")}</span>
             </div>
           ) : (
             <div key={n} className="cx-cell">
               <p className="cx-cell-head">
-                {en ? directionEn(DIRECTIONS[n]) : DIRECTIONS[n]}
+                {gloss ? directionEn(DIRECTIONS[n]) : DIRECTIONS[n]}
                 <span className="hint">
-                  {"坎坤震巽 乾兑艮离"[n - 1]}
+                  {en ? PALACE_EN["坎坤震巽 乾兑艮离"[n - 1]] : "坎坤震巽 乾兑艮离"[n - 1]}
+                  {en ? " " : ""}
                   {n}
                 </span>
               </p>
@@ -195,7 +204,7 @@ function NineGrid({ time, urlFor, remind }: { time: string; urlFor: (gate: Chuxi
                         title={h.good ? undefined : h.reasons.join(t("；", "; "))}
                         onClick={() => setPicked(picked === key(h) ? null : key(h))}
                       >
-                        <b>{h.gate}门</b>
+                        <b>{en ? GATE_EN[h.gate] : `${h.gate}门`}</b>
                         <span>{h.good ? t(`${h.score}分`, `${h.score} pts`) : t("不取", "No")}</span>
                         <span className="cx-when">{when(h)}</span>
                       </button>
@@ -215,7 +224,7 @@ function NineGrid({ time, urlFor, remind }: { time: string; urlFor: (gate: Chuxi
       {selected && (
         <article className={`cx-card ${selected.good ? "good" : "bad"}`}>
           <header>
-            <b>{selected.gate}门</b>
+            <b>{gateLabel(lang, selected.gate)}</b>
             <Head h={selected} />
           </header>
           {selected.good ? (
@@ -256,8 +265,8 @@ export function Chuxing({
   urlFor: (gate: ChuxingGate) => string | null;
 }) {
   const [grid, setGrid] = useState(false);
-  const { en, t } = useI18n();
-  const plan = en ? planEn(raw) : raw;
+  const { lang, en, gloss, t } = useI18n();
+  const plan = gloss ? planEn(raw, en) : raw;
   const { current } = plan;
   const all = plan.days.flatMap((d) => d.hours);
   const upcoming = all.find((h) => h.good && h.time > current.time);
@@ -298,7 +307,7 @@ export function Chuxing({
             className={g === gate ? "active" : ""}
             onClick={() => onGate(g)}
           >
-            {g}门{en && <small> {GATE_EN[g]}</small>}
+            {en ? GATE_EN[g] : `${g}门`}{lang === "bi" && <small> {GATE_EN[g]}</small>}
           </button>
         ))}
         {plan.gate !== gate && <span className="hint">{t(`正在排${gate}门……`, `Working out ${gate}门…`)}</span>}
@@ -365,7 +374,8 @@ export function Chuxing({
           <div key={day.date} className="cx-day">
             <h3>
               {day.date}
-              {t(`（${day.lunar}）`, ` (lunar ${day.lunar})`)} <span className="hint">{day.pillars}</span>
+              {t(`（${day.lunar}）`, ` (lunar ${lunarDateEn(day.lunar)})`)}{" "}
+              <span className="hint">{en ? day.pillars.split("/").map(ganzhiEn).join(" / ") : day.pillars}</span>
             </h3>
             {good.length === 0 && (
               <p className="hint">{t(`这一天没有适合${plan.gate}门出行的时辰。`, `No hours this day suit travel by ${plan.gate}门.`)}</p>
@@ -375,7 +385,7 @@ export function Chuxing({
                 <summary>
                   <Head h={h} />
                   {h.patterns.length > 0 && (
-                    <span className="cx-tags">{h.patterns.map((p) => p.name).join(" · ")}</span>
+                    <span className="cx-tags">{h.patterns.map((p) => (en ? PATTERN_EN[p.name] ?? p.name : p.name)).join(" · ")}</span>
                   )}
                 </summary>
                 <Detail h={h} remind={remind} />

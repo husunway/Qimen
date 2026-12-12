@@ -12,7 +12,7 @@ from pathlib import Path
 
 import anthropic
 
-from .i18n import is_en, tr
+from .i18n import en_only, is_en, tr
 
 MODEL = "claude-opus-5-5"
 SKILL_DIR = Path(__file__).parent / "skills" / "yinpan"
@@ -39,6 +39,8 @@ def build_prompt(facts: str, question: str, gender: str | None, has_birth_year: 
         "出生年：见各干落宫" if has_birth_year else "出生年：未提供",
     ]
     prompt = f"{facts}\n\n# 求测人\n\n{'；'.join(person)}\n\n# 求测人的问题\n\n<question>\n{question}\n</question>"
+    if en_only():
+        return prompt + ENGLISH + ENGLISH_ONLY
     return prompt + ENGLISH if is_en() else prompt
 
 
@@ -54,6 +56,10 @@ ENGLISH = """
 - 第四章表头用英文：Palace | Harm | Stems / gate / star involved | Touches a signifier or birth year? | Effect | Severity；程度写 Severe、Moderate、Mild。
 - 盘上的天干地支、九星、八门、八神、宫名、四害名称保留中文，第一次出现时在括号里注拼音或英文意思，例如：开门 (Kai, Open gate)、乙 (Yi)、坎一宫 (Kan, palace 1)、空亡 (void)。之后可以只写中文。
 - 全文约 1500 到 2200 个英文单词。"""
+
+# 英文版：不出现汉字
+ENGLISH_ONLY = """
+- 求测人看不懂中文：上一条不适用，全文不要出现任何汉字。干支用拼音（如 Jia-Zi、Yi），九星用 Peng、Ren、Chong、Fu、Ying、Rui、Zhu、Xin、Qin 加 star，八门用 Open、Rest、Life、Injury、Block、View、Death、Fear 加 gate，八神用 Chief、Serpent、Moon、Harmony、Tiger、Tortoise、Earth、Heaven（阳盘的勾陈、朱雀用 Hook、Phoenix），宫名用 Kan 1、Kun 2、Zhen 3、Xun 4、Center 5、Qian 6、Dui 7、Gen 8、Li 9，四害写 void、tomb、punishment、oppressed gate。"""
 
 
 @dataclass

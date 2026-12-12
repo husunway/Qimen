@@ -1,4 +1,5 @@
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
+import { GATE_EN, cellIn, hexagramEn, palaceEn, starEn } from "@/lib/terms";
 import { LAYOUT } from "@/lib/palaces";
 import type { Plate } from "@/lib/yinpan";
 
@@ -18,6 +19,7 @@ function Figure({ lines }: { lines: string }) {
 export function GuaGrid({ plate }: { plate: Plate }) {
   const byPalace = new Map(plate.palaces.map((p) => [p.palace, p]));
   const t = useT();
+  const lang = useLang();
   return (
     <>
       <section className="plate" aria-label={t("宫位卦象盘", "Palace hexagrams")}>
@@ -26,27 +28,27 @@ export function GuaGrid({ plate }: { plate: Plate }) {
           if (!p) {
             return (
               <div key={n} className="cell center">
-                <span className="palace-name">中5</span>
+                <span className="palace-name">{cellIn(lang, "中5", "Center 5")}</span>
               </div>
             );
           }
           return (
-            <div key={n} className="gua-cell" role="group" aria-label={t(`${p.name}${n}宫`, `${p.name} palace ${n}`)}>
-              <span className="palace-name">{p.name}{n}</span>
+            <div key={n} className="gua-cell" role="group" aria-label={t(`${p.name}${n}宫`, `${palaceEn(p.name, n)} palace`)}>
+              <span className="palace-name">{cellIn(lang, `${p.name}${n}`, palaceEn(p.name, n))}</span>
               <div className="gua-body">
                 <Figure lines={p.gua.lines} />
                 <div className="gua-parts">
-                  <span>{p.with_qin ? "芮禽" : p.star}</span>
-                  <span>{p.gate}</span>
+                  <span>{cellIn(lang, p.with_qin ? "芮禽" : p.star, starEn(p.with_qin ? "芮禽" : p.star).replace(/ star$/, ""))}</span>
+                  <span>{cellIn(lang, p.gate, GATE_EN[p.gate] ?? p.gate)}</span>
                 </div>
               </div>
-              <b className="gua-name">{p.gua.full_name}</b>
+              <b className="gua-name">{lang === "zh" ? p.gua.full_name : lang === "bi" ? `${p.gua.full_name} ${hexagramEn(p.gua.full_name).replace(/^.*: /, "")}` : hexagramEn(p.gua.full_name)}</b>
             </div>
           );
         })}
       </section>
       <div className="legend">
-        <p>{t("每宫以九星为上卦、八门为下卦，各取其本宫之卦。天禽随天芮，取坤。", "Each palace forms a hexagram: the upper trigram is the home palace of its star (九星), the lower that of its gate (八门). 天禽 follows 天芮 and takes 坤.")}</p>
+        <p>{t("每宫以九星为上卦、八门为下卦，各取其本宫之卦。天禽随天芮，取坤。", "Each palace forms a hexagram: the upper trigram is the home palace of its star, the lower that of its gate. The Qin star follows the Rui star and takes Kun.")}</p>
       </div>
     </>
   );

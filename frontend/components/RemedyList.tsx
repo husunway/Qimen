@@ -36,7 +36,7 @@ export function RemedyList({ report }: { report: RemedyReport }) {
       {report.remedies.map((r) => (
         <article key={`${r.kind}${r.palace}`} className="remedy-card">
           <header>
-            <span className={`kind ${KIND_CLASS[r.kind]}`}>{r.kind}{t("", ` ${KIND_EN[r.kind]}`)}</span>
+            <span className={`kind ${KIND_CLASS[r.kind]}`}>{t(r.kind, KIND_EN[r.kind])}</span>
             <b>{t(`${r.palace}宫`, `${r.palace} palace`)}</b>
             <span className="hint">{t(`${r.direction}方`, r.direction)}</span>
           </header>

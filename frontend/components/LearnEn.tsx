@@ -118,12 +118,12 @@ const GATE_PALACE = [
   ["Palace feeds gate (宫生门)", "The palace helps; the matter gets outside support", "生门 in 离 9 (Fire feeds Earth)"],
   ["Gate and palace in harmony (比和)", "Steady, neither more nor less", "生门 in 艮 8 (Earth, Earth)"],
   ["Gate feeds palace (门生宫)", "The gate's strength drains away; you must give to gain", "休门 in 巽 4 (Water feeds Wood)"],
-  ["Gate restrained (门制, palace controls gate)", "The gate is held down; strength without outlet", "开门 in 离 9 (Fire controls Metal)"],
+  ["Gate restrained (palace controls gate)", "The gate is held down; strength without outlet", "开门 in 离 9 (Fire controls Metal)"],
   ["Gate oppressed (门迫, gate controls palace)", "A lucky gate loses luck, an unlucky one gets worse; one of the four harms", "开门 in 震 3 (Metal controls Wood)"],
 ];
 
 const HARMS = [
-  ["Void (空亡)", "Empty: visible but out of reach, or not yet time", "Wait for it to be filled (a day or hour of the void branch) or clashed", "Palaces marked 空 on the chart"],
+  ["Void (空亡)", "Empty: visible but out of reach, or not yet time", "Wait for it to be filled (a day or hour of the void branch) or clashed", "Palaces marked V (空) on the chart"],
   [
     "Tomb (入墓)",
     "Trapped, hidden, delayed",

@@ -165,7 +165,7 @@ export function Admin() {
                   <tr key={a.email} aria-busy={busy === a.email}>
                     <td>
                       {a.email}
-                      {a.from_env && <span className="hint">（ALLOWED_EMAILS）</span>}
+                      {a.from_env && <span className="hint">{t("（ALLOWED_EMAILS）", " (ALLOWED_EMAILS)")}</span>}
                     </td>
                     <td>
                       <select

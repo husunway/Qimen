@@ -279,7 +279,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
               value={settings.dayStart}
               onChange={(e) => update({ dayStart: e.target.value as Settings["dayStart"] })}
             >
-              <option value="23">{t("子初换日（23:00）", "At the start of 子 hour (23:00)")}</option>
+              <option value="23">{t("子初换日（23:00）", "At the start of the Zi hour (23:00)")}</option>
               <option value="0">{t("零点换日（0:00）", "At midnight (0:00)")}</option>
             </select>
           </label>
@@ -289,7 +289,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
               value={settings.yearBy}
               onChange={(e) => update({ yearBy: e.target.value as Settings["yearBy"] })}
             >
-              <option value="lichun">{t("立春换年", "New year at 立春 (Start of Spring)")}</option>
+              <option value="lichun">{t("立春换年", "New year at Start of Spring")}</option>
               <option value="lunar">{t("正月初一换年", "New year on Lunar New Year's Day")}</option>
             </select>
           </label>
@@ -299,14 +299,14 @@ export function ChartApp({ auth }: { auth: Auth }) {
               value={settings.yangMethod}
               onChange={(e) => update({ yangMethod: e.target.value as Settings["yangMethod"] })}
             >
-              <option value="chaibu">{t("拆补法（按节气交接时刻）", "Chai Bu 拆补 (by the exact solar-term time)")}</option>
-              <option value="zhirun">{t("置闰法（超神接气，芒种大雪置闰）", "Zhi Run 置闰 (leap cycles at 芒种 and 大雪)")}</option>
+              <option value="chaibu">{t("拆补法（按节气交接时刻）", "Chai Bu (by the exact solar-term time)")}</option>
+              <option value="zhirun">{t("置闰法（超神接气，芒种大雪置闰）", "Zhi Run (leap cycles at Grain in Ear and Major Snow)")}</option>
             </select>
           </label>
           <p>
             {t(
               "启用真太阳时后，日柱、时柱、农历日和换日都按真太阳时；年柱、月柱和节气按交接的实际时刻。转盘，天禽寄坤二宫。阴盘按年支、农历月日、时支之和定局，排隐干；阳盘按节气三元定局，不排隐干。盘上击刑、入墓只标天盘干，化解页列出全部四害。",
-              "With true solar time on, the day and hour pillars, the lunar day and the day change use true solar time; the year and month pillars and solar terms use the exact moment of each term. Rotating plate; 天禽 lodges in 坤 palace 2. The Yin chart sets its Ju from the year branch, lunar month and day, and hour branch, and shows hidden stems; the Yang chart sets its Ju by solar term and Yuan, without hidden stems. The plate marks 击刑 and 入墓 only for heaven-plate stems; the Remedies tab lists all four harms.",
+              "With true solar time on, the day and hour pillars, the lunar day and the day change use true solar time; the year and month pillars and solar terms use the exact moment of each term. Rotating plate; the Qin star lodges in Kun palace 2. The Yin chart sets its Ju from the year branch, lunar month and day, and hour branch, and shows hidden stems; the Yang chart sets its Ju by solar term and Yuan, without hidden stems. The plate marks punishment and tomb only for heaven-plate stems; the Remedies tab lists all four harms.",
             )}
           </p>
         </details>

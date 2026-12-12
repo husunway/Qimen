@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
+import { cellIn } from "@/lib/terms";
 import type { Plate } from "@/lib/yinpan";
 import { GuaGrid } from "./GuaGrid";
 import { HomeGrid } from "./HomeGrid";
-import { PlateGrid } from "./PlateGrid";
+import { PlateGrid, TAGS } from "./PlateGrid";
 
 type Props = {
   plate: Plate;
@@ -20,6 +21,8 @@ type Props = {
 export function PlateView({ plate, withHidden, markHarms = false, legend = true }: Props) {
   const [view, setView] = useState<"chart" | "home" | "gua">("chart");
   const t = useT();
+  const lang = useLang();
+  const tag = (k: keyof typeof TAGS) => cellIn(lang, TAGS[k][0], TAGS[k][1]);
 
   return (
     <>
@@ -42,19 +45,19 @@ export function PlateView({ plate, withHidden, markHarms = false, legend = true 
                 {withHidden
                   ? t(
                       "每宫左列为八神、天盘干、地盘干，右列为隐干、九星、八门。",
-                      "In each palace, the left column shows the deity (八神), heaven-plate stem and earth-plate stem; the right column shows the hidden stem, star (九星) and gate (八门).",
+                      "In each palace, the left column shows the deity, heaven-plate stem and earth-plate stem; the right column shows the hidden stem, star and gate.",
                     )
                   : t(
                       "每宫左列为八神、天盘干、地盘干，右列为九星、八门。",
-                      "In each palace, the left column shows the deity (八神), heaven-plate stem and earth-plate stem; the right column shows the star (九星) and gate (八门).",
+                      "In each palace, the left column shows the deity, heaven-plate stem and earth-plate stem; the right column shows the star and gate.",
                     )}
               </p>
               <ul>
-                <li><b className="harm">刑</b>{t("击刑", "Punishment 击刑")}</li>
-                <li><b className="harm">墓</b>{t("入墓", "Tomb 入墓")}</li>
-                <li><b className="tag">迫</b>{t("门迫", "Gate oppressed 门迫")}</li>
-                <li><b className="tag">空</b>{t("时空亡", "Hour void 空亡")}</li>
-                <li><b className="tag horse">马</b>{t("马星", "Horse star 马星")}</li>
+                <li><b className="harm">{tag("刑")}</b>{t("击刑", "Punishment")}</li>
+                <li><b className="harm">{tag("墓")}</b>{t("入墓", "Tomb")}</li>
+                <li><b className="tag">{tag("迫")}</b>{t("门迫", "Gate oppressed")}</li>
+                <li><b className="tag">{tag("空")}</b>{t("时空亡", "Hour void")}</li>
+                <li><b className="tag horse">{tag("马")}</b>{t("马星", "Horse star")}</li>
               </ul>
             </div>
           )}

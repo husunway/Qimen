@@ -39,6 +39,18 @@ class FestivalIn(BaseModel):
     day: Annotated[int, Field(ge=1, le=30)] | None = None
     ritual: Text = ""
     intro: Text = ""
+    # 英文版用；空着时保存前由 AI 翻译（见 api.py）
+    name_en: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    ritual_en: Text = ""
+    intro_en: Text = ""
+
+    def missing_english(self) -> bool:
+        """有中文没英文的栏"""
+        return bool(
+            (self.name and not self.name_en)
+            or (self.intro and not self.intro_en)
+            or (self.ritual and not self.ritual_en)
+        )
 
     @model_validator(mode="after")
     def _date_pair(self):

@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 
 from .facts import CYCLE, PALACE_ELEMENTS, gate_element, label, list_harms
 from .yinpan import JI_XING, ZHI, ZHI_PALACE, Chart, ganzhi_index
-from .i18n import is_en, tr
+from .i18n import tr
 
 DIRECTIONS = {1: "正北", 8: "东北", 3: "正东", 4: "东南", 9: "正南", 2: "西南", 7: "正西", 6: "西北"}
 ZHI_DIRECTIONS = dict(zip(ZHI, "正北 东北 东北 正东 东南 东南 正南 西南 西南 正西 西北 西北".split()))
@@ -46,11 +46,10 @@ WHY_EN = {"填实": "fills the void", "冲实": "clashes the void", "冲墓": "o
 
 def _subject(s: str) -> str:
     """四害涉及的对象，如 天盘戊、天蓬、休门、天盘乙丙落空"""
-    if not is_en():
-        return s
-    for zh, en in (("天盘", "heaven "), ("地盘", "earth "), ("隐干", "hidden "), ("、", ", "), ("落空", " void")):
-        s = s.replace(zh, en)
-    return s
+    en = s
+    for zh, e in (("天盘", "heaven "), ("地盘", "earth "), ("隐干", "hidden "), ("、", ", "), ("落空", " void")):
+        en = en.replace(zh, e)
+    return tr(s, en)
 
 
 def _why(why: str) -> str:

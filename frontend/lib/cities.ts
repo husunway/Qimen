@@ -1,3 +1,4 @@
+import type { Lang } from "./i18n";
 export type City = { name: string; longitude: number; tz: string };
 
 const CN = "Asia/Shanghai";
@@ -69,4 +70,5 @@ const CITY_EN: Record<string, string> = {
 };
 
 /** 城市名（也用于分组名）按语言显示；设置里存的仍是中文名 */
-export const cityLabel = (name: string, en: boolean) => (en ? CITY_EN[name] ?? name : name);
+export const cityLabel = (name: string, lang: Lang) =>
+  lang === "zh" || !CITY_EN[name] ? name : lang === "en" ? CITY_EN[name] : `${name} ${CITY_EN[name]}`;

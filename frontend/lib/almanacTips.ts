@@ -3,6 +3,10 @@
  * 内容依传统黄历与《协纪辨方书》的一般说法，只作简明解释；不确定含义的冷僻神煞只说明其类别。
  */
 
+import { SPIRIT_EN, XIU_EN } from "./almanacEn.ts";
+import { toEnglish } from "./english.ts";
+import type { Lang } from "./i18n.ts";
+
 type Text = readonly [zh: string, en: string];
 
 /** 概念（页面上的标题、标签） */
@@ -392,53 +396,73 @@ const XIU_ELEMENT: Record<string, string> = { 日: "Sun", 月: "Moon", 木: "Jup
 
 export type TipKind = "concept" | "activity" | "tianShen" | "zhiXing" | "spirit" | "xiu" | "festival" | "zhai";
 
-const pick = (t: Text | undefined, en: boolean) => (t ? t[en ? 1 : 0] : undefined);
+/** 中文版用中文；英文版用英文（残留的中文注释换成英文）；中英对照两句都给，各占一行 */
+function pick(t: Text | undefined, lang: Lang): string | undefined {
+  if (!t) return undefined;
+  if (lang === "zh") return t[0];
+  if (lang === "en") return toEnglish(t[1]);
+  return `${t[0]}
+${t[1]}`;
+}
+
+const XIU_ANIMAL_EN: Record<string, string> = {
+  鼠: "rat", 燕: "swallow", 猪: "pig", 獝: "porcupine", 狼: "wolf", 狗: "dog", 彘: "pheasant", 鸡: "rooster", 乌: "crow", 猴: "monkey",
+  猿: "ape", 犴: "wild dog", 羊: "goat", 獐: "river deer", 马: "horse", 鹿: "deer", 蛇: "snake", 蚓: "earthworm", 蛟: "flood dragon",
+  龙: "dragon", 貉: "raccoon dog", 兔: "hare", 狐: "fox", 虎: "tiger", 豹: "leopard", 獬: "xiezhi", 牛: "ox", 蝠: "bat",
+};
 
 /**
  * 取某个词的解释；没有就返回 undefined（页面上就不显示提示）。
  * xiu 传“轸水蚓”这样的全名，luck 传“吉”或“凶”。
  */
-export function tipFor(kind: TipKind, term: string, en: boolean, luck?: string): string | undefined {
+export function tipFor(kind: TipKind, term: string, lang: Lang, luck?: string): string | undefined {
   switch (kind) {
     case "concept":
-      return pick(CONCEPT[term], en);
+      return pick(CONCEPT[term], lang);
     case "activity":
-      return pick(ACTIVITY[term], en);
+      return pick(ACTIVITY[term], lang);
     case "tianShen":
-      return pick(TIANSHEN[term], en);
+      return pick(TIANSHEN[term], lang);
     case "zhiXing":
-      return pick(ZHIXING[term.replace(/日$/, "")], en);
+      return pick(ZHIXING[term.replace(/日$/, "")], lang);
     case "festival":
-      return pick(FESTIVAL[term] ?? JIEQI[term], en);
+      return pick(FESTIVAL[term] ?? JIEQI[term], lang);
     case "zhai":
-      return pick(ZHAI[term], en);
+      return pick(ZHAI[term], lang);
     case "spirit": {
       const own = SPIRIT[term] ?? TIANSHEN[term] ?? ACTIVITY[term];
-      if (own) return pick(own, en);
-      if (term.length === 2 && term.endsWith("日") && ZHIXING[term[0]]) return pick(ZHIXING[term[0]], en);
+      if (own) return pick(own, lang);
+      if (term.length === 2 && term.endsWith("日") && ZHIXING[term[0]]) return pick(ZHIXING[term[0]], lang);
       if (MARRIAGE_SHA.has(term))
-        return en
-          ? `${term}: one of the yin-yang imbalance days listed in traditional wedding almanacs; mainly avoided for weddings.`
-          : `${term}：婚嫁择日书所列的阴阳失调凶日之一，主要忌嫁娶。`;
+        return pick(
+          [
+            `${term}：婚嫁择日书所列的阴阳失调凶日之一，主要忌嫁娶。`,
+            `${SPIRIT_EN[term] ?? term}: one of the yin-yang imbalance days listed in traditional wedding almanacs; mainly avoided for weddings.`,
+          ],
+          lang,
+        );
       return undefined;
     }
     case "xiu": {
       const [m, el, ...rest] = [...term];
       const animal = rest.join("");
       const good = luck === "吉";
-      return en
-        ? `${m} mansion (${term}): one of the 28 lunar mansions; planet ${XIU_ELEMENT[el] ?? el}, animal ${animal}. The mansions take turns ruling the days; this one counts as ${good ? "lucky" : "unlucky"}.`
-        : `${m}宿：二十八宿之一，七曜属${el}，配兽为${animal}。二十八宿轮流值日，这一宿值日为${good ? "吉" : "凶"}。`;
+      return pick(
+        [
+          `${m}宿：二十八宿之一，七曜属${el}，配兽为${animal}。二十八宿轮流值日，这一宿值日为${good ? "吉" : "凶"}。`,
+          `${XIU_EN[m] ?? m} mansion: one of the 28 lunar mansions; planet ${XIU_ELEMENT[el] ?? el}, animal ${XIU_ANIMAL_EN[animal] ?? animal}. The mansions take turns ruling the days; this one counts as ${good ? "lucky" : "unlucky"}.`,
+        ],
+        lang,
+      );
     }
   }
 }
 
 /** 吉神、凶煞两类各自的通用说明，具体神煞查不到时用 */
-export const spiritFallback = (lucky: boolean, term: string, en: boolean) =>
-  en
-    ? lucky
-      ? `${term}: a lucky spirit on duty today; it favours the activities listed under 宜.`
-      : `${term}: a baleful spirit on duty today; it is one reason for the activities listed under 忌.`
-    : lucky
-      ? `${term}：当天值日的吉神，“宜”中所列的事多与它相合。`
-      : `${term}：当天值日的凶煞，“忌”中所列的事多因它而来。`;
+export const spiritFallback = (lucky: boolean, term: string, lang: Lang) =>
+  pick(
+    lucky
+      ? [`${term}：当天值日的吉神，“宜”中所列的事多与它相合。`, `${SPIRIT_EN[term] ?? term}: a lucky spirit on duty today; it favours the activities listed under "good for".`]
+      : [`${term}：当天值日的凶煞，“忌”中所列的事多因它而来。`, `${SPIRIT_EN[term] ?? term}: a baleful spirit on duty today; it is one reason for the activities listed under "avoid".`],
+    lang,
+  );

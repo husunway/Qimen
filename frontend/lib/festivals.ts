@@ -3,7 +3,7 @@
  * 名字与历法库的节日同名时附在那个节日上；填了农历月日的，在那天显示（即使历法库没有）。
  */
 import { lunarMonthDay } from "./almanac";
-import { tr } from "./i18n";
+import { type Lang, tr } from "./i18n";
 
 export type Religion = "buddhist" | "taoist" | "confucian" | "other";
 export const RELIGIONS: Religion[] = ["buddhist", "taoist", "confucian", "other"];
@@ -21,6 +21,10 @@ export type FestivalInput = {
   day: number | null;
   ritual: string;
   intro: string;
+  /** 英文版用；空着时保存会让 AI 自动翻译 */
+  name_en: string;
+  intro_en: string;
+  ritual_en: string;
 };
 export type FestivalNote = FestivalInput & { id: string; updated: string; editor?: string };
 
@@ -58,17 +62,22 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const listFestivals = () => call<{ festivals: FestivalNote[] }>("/api/festivals");
 export const adminFestivals = () => call<{ festivals: FestivalNote[] }>("/api/admin/festivals");
-export const createFestival = (f: FestivalInput) => call<FestivalNote>("/api/admin/festivals", json("POST", f));
-export const updateFestival = (id: string, f: FestivalInput) => call<FestivalNote>(`/api/admin/festivals/${id}`, json("PUT", f));
-/** AI 起草（draft）或校对（polish）简介和仪轨；只返回文字，不保存 */
-export const festivalAI = (req: {
-  mode: "draft" | "polish";
-  name: string;
-  religion: Religion;
-  dates: string;
-  intro: string;
-  ritual: string;
-}) => call<{ intro: string; ritual: string }>("/api/admin/festivals/ai", json("POST", req));
+/** 保存；英文栏空着时服务器先用 AI 译好。english_missing 为真表示没能自动翻译（AI 未启用或出错） */
+type Saved = FestivalNote & { english_missing?: boolean };
+export const createFestival = (f: FestivalInput) => call<Saved>("/api/admin/festivals", json("POST", f));
+export const updateFestival = (id: string, f: FestivalInput) => call<Saved>(`/api/admin/festivals/${id}`, json("PUT", f));
+
+/** 资料的五个文字栏（名字另算） */
+export type NoteTexts = Pick<FestivalInput, "intro" | "ritual" | "name_en" | "intro_en" | "ritual_en">;
+export const NO_TEXTS: NoteTexts = { intro: "", ritual: "", name_en: "", intro_en: "", ritual_en: "" };
+
+/** 有中文没英文的栏 */
+export const missingEnglish = (n: FestivalInput) =>
+  (!!n.name && !n.name_en) || (!!n.intro && !n.intro_en) || (!!n.ritual && !n.ritual_en);
+
+/** AI 起草（draft，中英文一起）、校对（polish）或翻译成英文（translate）；只返回文字，不保存 */
+export const festivalAI = (req: { mode: "draft" | "polish" | "translate"; name: string; religion: Religion; dates: string } & NoteTexts) =>
+  call<NoteTexts>("/api/admin/festivals/ai", json("POST", req));
 export const deleteFestival = (id: string) => call<{ ok: true }>(`/api/admin/festivals/${id}`, { method: "DELETE" });
 
 /** 某天适用的节日资料：农历月日相同（不含闰月），或名字是这天已有的节日 */
@@ -76,4 +85,18 @@ export function notesForDay(iso: string, names: string[], notes: FestivalNote[])
   if (notes.length === 0) return [];
   const { month, day, leap } = lunarMonthDay(iso);
   return notes.filter((n) => (!leap && n.month === month && n.day === day) || names.includes(n.name));
+}
+
+/** 按语言取节日资料的名字、简介、仪轨：中文版用中文，英文版用英文（没有英文时退回中文），对照版两种都给 */
+export function noteIn(n: FestivalNote, lang: Lang): { name: string; intro: string; ritual: string } {
+  const en = { name: n.name_en || n.name, intro: n.intro_en || n.intro, ritual: n.ritual_en || n.ritual };
+  if (lang === "zh") return { name: n.name, intro: n.intro, ritual: n.ritual };
+  if (lang === "en") return en;
+  const pair = (zh: string, e: string) => (zh && e && zh !== e ? `${zh}
+${e}` : zh || e);
+  return {
+    name: n.name_en && n.name_en !== n.name ? `${n.name} ${n.name_en}` : n.name,
+    intro: pair(n.intro, n.intro_en),
+    ritual: pair(n.ritual, n.ritual_en),
+  };
 }

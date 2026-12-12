@@ -320,16 +320,36 @@ def admin_festivals() -> dict:
     return {"festivals": festivals.list_all()}
 
 
+async def _with_english(body: festivals.FestivalIn) -> bool:
+    """英文栏空着时先用 AI 译好再存（英文版万年历要用）。AI 没启用或出错时照存，返回 False 让前端提示。"""
+    if not body.missing_english():
+        return True
+    backend = make_backend()
+    if backend is None:
+        return False
+    try:
+        await festival_ai.fill_english(backend, body)
+    except HTTPException as e:
+        log.warning("festival auto-translate failed: %s", e.detail)
+        return False
+    return True
+
+
 @app.post("/api/admin/festivals")
-def admin_festival_add(body: festivals.FestivalIn, admin: Annotated[str, Depends(require_admin)]) -> dict:
-    return festivals.create(body, admin)
+async def admin_festival_add(body: festivals.FestivalIn, admin: Annotated[str, Depends(require_admin)]) -> dict:
+    translated = await _with_english(body)
+    item = await run_in_threadpool(festivals.create, body, admin)
+    return {**item, "english_missing": not translated}
 
 
 @app.post("/api/admin/festivals/ai", dependencies=[Depends(require_admin)])
 async def admin_festival_ai(body: festival_ai.FestivalAIRequest) -> dict:
-    """AI 起草（draft）或校对（polish）节日的简介和仪轨；只返回文字，不保存"""
-    if body.mode == "polish" and not (body.intro.strip() or body.ritual.strip()):
+    """AI 起草（draft）、校对（polish）或翻译（translate）节日资料；只返回文字，不保存"""
+    texts = (body.intro, body.ritual, body.intro_en, body.ritual_en)
+    if body.mode == "polish" and not any(x.strip() for x in texts):
         raise HTTPException(422, tr("没有要校对的文字", "There's no text to proofread"))
+    if body.mode == "translate" and not (body.intro.strip() or body.ritual.strip()):
+        raise HTTPException(422, tr("没有要翻译的中文", "There's no Chinese text to translate"))
     backend = make_backend()
     if backend is None:
         raise HTTPException(
@@ -340,8 +360,10 @@ async def admin_festival_ai(body: festival_ai.FestivalAIRequest) -> dict:
 
 
 @app.put("/api/admin/festivals/{festival_id}")
-def admin_festival_edit(festival_id: FestivalId, body: festivals.FestivalIn, admin: Annotated[str, Depends(require_admin)]) -> dict:
-    return festivals.update(festival_id, body, admin)
+async def admin_festival_edit(festival_id: FestivalId, body: festivals.FestivalIn, admin: Annotated[str, Depends(require_admin)]) -> dict:
+    translated = await _with_english(body)
+    item = await run_in_threadpool(festivals.update, festival_id, body, admin)
+    return {**item, "english_missing": not translated}
 
 
 @app.delete("/api/admin/festivals/{festival_id}", dependencies=[Depends(require_admin)])

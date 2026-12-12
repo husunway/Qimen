@@ -7,7 +7,8 @@
  *
  * 只在服务器端使用。
  */
-import { ACTIVITIES, YIJI_EN, dayDetail, findDays, monthCells } from "./almanac";
+import { ACTIVITIES, dayDetail, findDays, monthCells } from "./almanac";
+import { YIJI_EN } from "./almanacEn.ts";
 
 export const API_VERSION = "1.0.0";
 const MIN_YEAR = 1900;

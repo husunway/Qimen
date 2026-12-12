@@ -4,8 +4,12 @@
  * 完整例题的盘面数据由程序排出（2025-03-18 17:00 北京），不是编的。
  */
 
+import { useState } from "react";
+import { toEnglish } from "@/lib/english";
 import { useLang } from "@/lib/i18n";
+import { EnglishOnly } from "./EnglishOnly";
 import { LearnEn } from "./LearnEn";
+import { ShowChinese } from "./PaipanGuide";
 
 export type Props = {
   /** 在阴盘中打开例题的盘 */
@@ -212,15 +216,17 @@ const FORMATIONS = [
 ];
 
 export function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+  const en = useLang() === "en";
+  const conv = (x: string) => (en ? toEnglish(x) : x);
   return (
     <div className="table-wrap">
       <table>
         <thead>
-          <tr>{head.map((h) => <th key={h}>{h}</th>)}</tr>
+          <tr>{head.map((h) => <th key={h}>{conv(h)}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.join()}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>
+            <tr key={r.join()}>{r.map((c, i) => <td key={i}>{conv(c)}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -229,8 +235,26 @@ export function Table({ head, rows }: { head: string[]; rows: string[][] }) {
 }
 
 export function Learn({ onOpenExample }: Props) {
-  const en = useLang() === "en";
-  if (en) return <LearnEn onOpenExample={onOpenExample} />;
+  const lang = useLang();
+  const [chinese, setChinese] = useState(false);
+  if (lang !== "zh" && !chinese)
+    return (
+      <>
+        {lang === "bi" && <ShowChinese on={false} toggle={() => setChinese(true)} />}
+        <EnglishOnly>
+          {LearnEn({ onOpenExample })}
+        </EnglishOnly>
+      </>
+    );
+  return (
+    <>
+      {lang === "bi" && <ShowChinese on toggle={() => setChinese(false)} />}
+      <LearnZh onOpenExample={onOpenExample} />
+    </>
+  );
+}
+
+function LearnZh({ onOpenExample }: Props) {
   return (
     <article className="learn">
       <header>

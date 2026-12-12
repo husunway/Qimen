@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchConfig, fetchMe, SIGNED_OUT, type Providers, type User } from "@/lib/auth";
-import { nextLang, setLang, useLang, useT } from "@/lib/i18n";
+import { LANGS, LANG_LABEL, setLang, useLang, useT } from "@/lib/i18n";
 import { preloadEngine, useOnline } from "@/lib/offline";
 import { AccountBar } from "./AccountBar";
 import { ChartApp } from "./ChartApp";
@@ -37,18 +37,24 @@ function lastSession(): Snapshot | null {
   }
 }
 
-/** 切换中英文 */
+/** 切换语言：中文、中英对照、英文 */
 export function LangToggle() {
   const lang = useLang();
   return (
-    <button
-      type="button"
-      className="lang-toggle"
-      onClick={() => setLang(nextLang(lang))}
-      aria-label={lang === "en" ? "切换到中文" : "Switch to English"}
-    >
-      {lang === "en" ? "中文" : "EN"}
-    </button>
+    <div className="lang-toggle" role="group" aria-label="语言 Language">
+      {LANGS.map((l) => (
+        <button
+          key={l}
+          type="button"
+          aria-pressed={l === lang}
+          className={l === lang ? "on" : ""}
+          onClick={() => setLang(l)}
+          title={{ zh: "中文", bi: "中英对照 Chinese–English", en: "English" }[l]}
+        >
+          {LANG_LABEL[l]}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -58,7 +64,7 @@ export function AuthGate() {
   const t = useT();
   const title = (
     <header className="site-head">
-      <h1>{t("奇门遁甲", "Qi Men Dun Jia 奇门遁甲")}</h1>
+      <h1>{t("奇门遁甲", "Qi Men Dun Jia")}</h1>
       <LangToggle />
     </header>
   );
@@ -128,7 +134,7 @@ export function AuthGate() {
   return (
     <>
       <header className="site-head">
-        <h1>{t("奇门遁甲", "Qi Men Dun Jia 奇门遁甲")}</h1>
+        <h1>{t("奇门遁甲", "Qi Men Dun Jia")}</h1>
         <LangToggle />
         {state.user && <Login providers={state.providers} user={state.user} onChange={setUser} />}
       </header>

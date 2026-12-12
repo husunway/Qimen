@@ -293,7 +293,7 @@ export function AnalysisPanel({ auth, tab, chart, time, settings, onLoad }: Prop
         <p className="hint">
           {t(
             "用当前的盘分析。出生年以立春为界，立春前出生的填上一年。问题和盘面会发送给 Anthropic 的 Claude 处理，结论只作传统术数参考。",
-            "Reads the current chart. The year changes at 立春 (around February 4); if you were born before it, enter the previous year. Your question and the chart are sent to Anthropic's Claude. The reading is traditional divination, for reference only.",
+            "Reads the current chart. The year changes at Start of Spring (around February 4); if you were born before it, enter the previous year. Your question and the chart are sent to Anthropic's Claude. The reading is traditional divination, for reference only.",
           )}
         </p>
         {running ? (

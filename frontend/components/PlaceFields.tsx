@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CITIES, CITY_GROUPS, cityLabel } from "@/lib/cities";
-import { tr, useLang } from "@/lib/i18n";
+import { tr, useLang, useT } from "@/lib/i18n";
 import type { Settings } from "@/lib/yinpan";
 
 type Props = { settings: Settings; onChange: (patch: Partial<Settings>) => void };
@@ -11,8 +11,7 @@ export function PlaceFields({ settings, onChange }: Props) {
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState("");
   const lang = useLang();
-  const en = lang === "en";
-  const t = (zh: string, e: string) => (en ? e : zh);
+  const t = useT();
 
   function pickCity(name: string) {
     const city = CITIES.find((c) => c.name === name);
@@ -56,8 +55,8 @@ export function PlaceFields({ settings, onChange }: Props) {
         <select value={settings.city} onChange={(e) => pickCity(e.target.value)}>
           <option value="">{t("自定义", "Custom")}</option>
           {CITY_GROUPS.map((g) => (
-            <optgroup key={g.label} label={cityLabel(g.label, en)}>
-              {g.cities.map((c) => <option key={c.name} value={c.name}>{cityLabel(c.name, en)}</option>)}
+            <optgroup key={g.label} label={cityLabel(g.label, lang)}>
+              {g.cities.map((c) => <option key={c.name} value={c.name}>{cityLabel(c.name, lang)}</option>)}
             </optgroup>
           ))}
         </select>

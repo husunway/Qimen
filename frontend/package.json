@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:engine": "node --test tests/engine.test.ts tests/almanac.test.ts"
+    "test:engine": "node --test tests/engine.test.ts tests/almanac.test.ts tests/english.test.ts"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.31.0",

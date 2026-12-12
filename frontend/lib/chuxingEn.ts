@@ -1,10 +1,11 @@
 /**
  * 出行诀结果的英文版。后端和离线引擎都只出中文，英文版在这里按同样的数据重新拼出说明文字。
- * 门名、宫名、干支、星、神仍用中文，后面注英文。
+ * 中英对照版：门名、宫名、干支、星、神仍用中文，后面注英文；英文版（pure）再经 toEnglish 换成英文。
  */
 
 import type { ChuxingHour, ChuxingPattern, ChuxingPlan } from "./yinpan";
-import { DIRECTION_EN, GATE_EN, GOD_EN, PALACE_EN } from "./terms";
+import { addTerms, toEnglish } from "./english.ts";
+import { DIRECTION_EN, GATE_EN, GOD_EN, PALACE_EN, STEM_PINYIN, BRANCH_PINYIN } from "./terms.ts";
 
 const GATE_USE: Record<string, string> = {
   开: "opening a business, starting a job, meeting important people, negotiating partnerships",
@@ -87,9 +88,9 @@ export const PATTERN_EN: Record<string, string> = {
   日奇得使: "Sun Wonder gets its envoy",
   月奇得使: "Moon Wonder gets its envoy",
   星奇得使: "Star Wonder gets its envoy",
-  乙奇升殿: "乙 Wonder ascends the hall",
-  丙奇升殿: "丙 Wonder ascends the hall",
-  丁奇升殿: "丁 Wonder ascends the hall",
+  乙奇升殿: "Yi Wonder ascends the hall",
+  丙奇升殿: "Bing Wonder ascends the hall",
+  丁奇升殿: "Ding Wonder ascends the hall",
   真诈: "True Deception",
   休诈: "Rest Deception",
   重诈: "Double Deception",
@@ -103,6 +104,8 @@ export const PATTERN_EN: Record<string, string> = {
   三胜宫: "Palace of Three Victories",
   五不击: "Five Unassailable",
 };
+
+addTerms(PATTERN_EN);
 
 /** 天盘干＋地盘干对应的动作，原文有的照译 */
 const ACTION: Record<string, string> = {
@@ -198,7 +201,7 @@ export function reasonEn(r: string): string {
   if ((m = r.match(/^(.)门宫空亡$/))) return `the palace of ${gateLabel(m[1])} is void (空亡)`;
   if ((m = r.match(/^天盘(.+)击刑$/))) return `heaven-plate ${m[1]} is punished (击刑)`;
   if (r === "临白虎") return "with 白虎 (Tiger)";
-  if ((m = r.match(/^五不遇时（时干(.)克日干(.)）$/))) return `a Five-Misses hour (五不遇时: hour stem ${m[1]} controls day stem ${m[2]})`;
+  if ((m = r.match(/^五不遇时（时干(.)克日干(.)）$/))) return `a Five-Misses hour (五不遇时), as hour stem ${m[1]} controls day stem ${m[2]}`;
   return r;
 }
 
@@ -206,8 +209,33 @@ export function patternEn(p: ChuxingPattern): ChuxingPattern {
   return { name: p.name, meaning: MEANING[p.name] ?? p.meaning };
 }
 
-/** 整个时辰的说明换成英文；结构化字段（干支、门、宫号等）不变 */
-export function hourEn(h: ChuxingHour): ChuxingHour {
+const GATE_PINYIN: Record<string, string> = { 开: "kai", 休: "xiu", 生: "sheng", 景: "jing", 伤: "shang", 杜: "du", 死: "si", 惊: "jing" };
+
+/** 符字：乙丁巳亥 → Yi Ding Si Hai */
+export const sealEn = (seal: string) => [...seal].map((c) => STEM_PINYIN[c] ?? BRANCH_PINYIN[c] ?? c).join(" ");
+
+/** 整个时辰的说明换成英文；结构化字段（干支、门、宫号等）不变。pure 为英文版：不留汉字 */
+export function hourEn(h: ChuxingHour, pure = false): ChuxingHour {
+  const out = hourBi(h);
+  if (!pure) return out;
+  const conv = (s: string) => toEnglish(s);
+  return {
+    ...out,
+    hint: conv(out.hint),
+    reasons: out.reasons.map(conv),
+    deity: out.deity && conv(out.deity),
+    static: out.static && conv(out.static),
+    dynamic: h.good
+      ? out.dynamic.map((step, i) =>
+          i === 1
+            ? conv(step.replace(`write the character 【${h.gate}】`, `write the character "${GATE_PINYIN[h.gate]}" (${GATE_EN[h.gate]})`))
+            : conv(step),
+        )
+      : out.dynamic.map(conv),
+  };
+}
+
+function hourBi(h: ChuxingHour): ChuxingHour {
   const dir = dirWord(h.direction);
   const [heaven, earth] = h.stems;
   const gate = gateLabel(h.gate);
@@ -235,11 +263,11 @@ export function hourEn(h: ChuxingHour): ChuxingHour {
   };
 }
 
-export function planEn(plan: ChuxingPlan): ChuxingPlan {
+export function planEn(plan: ChuxingPlan, pure = false): ChuxingPlan {
   return {
     ...plan,
-    current: hourEn(plan.current),
-    days: plan.days.map((d) => ({ ...d, hours: d.hours.map(hourEn) })),
+    current: hourEn(plan.current, pure),
+    days: plan.days.map((d) => ({ ...d, hours: d.hours.map((h) => hourEn(h, pure)) })),
   };
 }
 

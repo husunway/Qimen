@@ -40,7 +40,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       // 非 JSON 响应
     }
     if (res.status === 401) message = tr("登录已过期，请重新登录。", "Your session has expired. Please sign in again.");
-    if (res.status === 422)
+    if (res.status === 422 && !path.endsWith("/ai"))
       message = tr(
         "请检查：名字 2～40 字；仪轨和简介至少填一项，各不超过 3000 字；农历月、日要么都填，要么都不填。",
         "Please check: the name is 2–40 characters; fill in the ritual or the introduction (up to 3000 characters each); give both lunar month and day, or neither.",
@@ -60,6 +60,15 @@ export const listFestivals = () => call<{ festivals: FestivalNote[] }>("/api/fes
 export const adminFestivals = () => call<{ festivals: FestivalNote[] }>("/api/admin/festivals");
 export const createFestival = (f: FestivalInput) => call<FestivalNote>("/api/admin/festivals", json("POST", f));
 export const updateFestival = (id: string, f: FestivalInput) => call<FestivalNote>(`/api/admin/festivals/${id}`, json("PUT", f));
+/** AI 起草（draft）或校对（polish）简介和仪轨；只返回文字，不保存 */
+export const festivalAI = (req: {
+  mode: "draft" | "polish";
+  name: string;
+  religion: Religion;
+  dates: string;
+  intro: string;
+  ritual: string;
+}) => call<{ intro: string; ritual: string }>("/api/admin/festivals/ai", json("POST", req));
 export const deleteFestival = (id: string) => call<{ ok: true }>(`/api/admin/festivals/${id}`, { method: "DELETE" });
 
 /** 某天适用的节日资料：农历月日相同（不含闰月），或名字是这天已有的节日 */

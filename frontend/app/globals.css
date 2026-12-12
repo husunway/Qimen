@@ -598,3 +598,23 @@ i.ru { background: var(--fire); }
 .al-notes p { margin: 6px 0 0; white-space: pre-line; line-height: 1.6; }
 .al-chip.other { border-color: var(--muted); }
 .hint.warn { color: var(--accent); }
+.fest-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fest-filter select { width: auto; flex: 0 0 auto; }
+.fest-filter input[type=search] { flex: 1 1 140px; min-width: 0; width: auto; }
+.fest-filter .check { flex: 1 1 100%; min-height: 32px; font-size: 14px; }
+.fest-known { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 6px; }
+.fest-known .fest-month { margin-top: 10px; font: 700 16px var(--serif); color: var(--accent); }
+.fest-known li:not(.fest-month) { padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.fest-known li.filled { border-left: 3px solid var(--wood); }
+.fest-known .fest-form { margin-top: 8px; }
+.fest-date { font-size: 13px; color: var(--muted); min-width: 4.5em; }
+.fest-rel { font-size: 12px; padding: 0 6px; border-radius: 8px; border: 1px solid currentColor; }
+.fest-rel.buddhist { color: #8a5a1c; }
+.fest-rel.taoist { color: #2b5d9a; }
+.fest-rel.confucian { color: var(--accent); }
+.fest-done { font-size: 12px; color: var(--wood); }
+.fest-preview p { margin: 6px 0 0; white-space: pre-line; font-size: 14px; }
+.fest-ai { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fest-ai button.ai { width: auto; flex: 0 0 auto; min-height: 36px; padding: 0 12px; font-size: 14px; background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
+.fest-ai button.ai:disabled { opacity: 0.5; }
+.fest-ai p { flex: 1 1 100%; margin: 0; }

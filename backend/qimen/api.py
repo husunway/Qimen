@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from . import accounts, auth
 from .analysis import build_prompt, make_backend, stream_analysis
-from . import chuxing, community, festivals, remedies, storage, yangpan
+from . import chuxing, community, festival_ai, festivals, remedies, storage, yangpan
 from .facts import describe
 from .screen import reject_reason
 from .yinpan import Chart, YearBy, compute, moment
@@ -323,6 +323,20 @@ def admin_festivals() -> dict:
 @app.post("/api/admin/festivals")
 def admin_festival_add(body: festivals.FestivalIn, admin: Annotated[str, Depends(require_admin)]) -> dict:
     return festivals.create(body, admin)
+
+
+@app.post("/api/admin/festivals/ai", dependencies=[Depends(require_admin)])
+async def admin_festival_ai(body: festival_ai.FestivalAIRequest) -> dict:
+    """AI 起草（draft）或校对（polish）节日的简介和仪轨；只返回文字，不保存"""
+    if body.mode == "polish" and not (body.intro.strip() or body.ritual.strip()):
+        raise HTTPException(422, tr("没有要校对的文字", "There's no text to proofread"))
+    backend = make_backend()
+    if backend is None:
+        raise HTTPException(
+            503, tr("AI 尚未启用：服务器没有设置 ANTHROPIC_FOUNDRY_API_KEY 或 ANTHROPIC_API_KEY", "AI isn't enabled: the server has no ANTHROPIC_FOUNDRY_API_KEY or ANTHROPIC_API_KEY")
+        )
+    log.info("festival ai %s for %s", body.mode, body.name)
+    return await festival_ai.run(backend, body)
 
 
 @app.put("/api/admin/festivals/{festival_id}")

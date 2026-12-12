@@ -1,0 +1,114 @@
+"""管理页 AI：起草与校对节日简介、仪轨。用假的 Claude 客户端，不真的调用 API。"""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from qimen import accounts, analysis
+from tests.test_storage import box, client, login  # noqa: F401
+
+ADMIN = accounts.ADMIN_EMAIL
+BODY = {"mode": "draft", "name": "阿弥陀佛圣诞", "religion": "buddhist", "dates": "冬月十七"}
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    accounts._cache.clear()
+    yield
+    accounts._cache.clear()
+
+
+@pytest.fixture
+def ai(client, monkeypatch):
+    """ai(reply=..., stop=...) 设定假模型的回答，返回 (发请求的函数, 收到的调用参数)"""
+    calls = []
+    state = {"reply": {"intro": "简介草稿", "ritual": "仪轨草稿"}, "stop": "end_turn", "error": None}
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        if state["error"]:
+            raise state["error"]
+        text = state["reply"] if isinstance(state["reply"], str) else json.dumps(state["reply"], ensure_ascii=False)
+        return SimpleNamespace(
+            model="m", stop_reason=state["stop"], content=[SimpleNamespace(type="text", text=text)],
+            usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+        )
+
+    fake = lambda **_: SimpleNamespace(messages=SimpleNamespace(create=create))  # noqa: E731
+    monkeypatch.setattr(analysis.anthropic, "AsyncAnthropic", fake)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    for name in ("ANTHROPIC_FOUNDRY_API_KEY", "CLAUDE_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ALLOWED_EMAILS", "alice@x.com")
+    login(client, monkeypatch, ADMIN)
+
+    def post(body=BODY, **change):
+        state.update(change)
+        return client.post("/api/admin/festivals/ai", json=body)
+
+    return post, calls
+
+
+def test_draft_returns_text_and_asks_for_json(ai):
+    post, calls = ai
+    r = post()
+    assert r.status_code == 200, r.text
+    assert r.json() == {"intro": "简介草稿", "ritual": "仪轨草稿"}
+    kw = calls[0]
+    assert kw["output_config"]["format"]["type"] == "json_schema"
+    prompt = kw["messages"][0]["content"]
+    assert "阿弥陀佛圣诞" in prompt and "冬月十七" in prompt and "佛教" in prompt and "简体中文" in prompt
+    assert "不要编造" in kw["system"]
+
+
+def test_draft_builds_on_existing_text_and_english(ai, client):
+    post, calls = ai
+    post({**BODY, "intro": "已有的简介"})
+    assert "已有的简介" in calls[-1]["messages"][0]["content"]
+    client.cookies.set("qimen-lang", "en", domain="testserver.local", path="/")
+    post()
+    assert "用英文写" in calls[-1]["messages"][0]["content"]
+
+
+def test_polish_keeps_empty_fields_empty(ai):
+    post, calls = ai
+    r = post({**BODY, "mode": "polish", "intro": "纪念阿弥陀佛的的诞辰", "ritual": ""}, reply={"intro": "纪念阿弥陀佛的诞辰。", "ritual": "AI 自己加的"})
+    assert r.json() == {"intro": "纪念阿弥陀佛的诞辰。", "ritual": ""}
+    prompt = calls[-1]["messages"][0]["content"]
+    assert "纪念阿弥陀佛的的诞辰" in prompt and "不要改动意思" in prompt
+    # 没有文字就不校对，也不调用 AI
+    n = len(calls)
+    assert post({**BODY, "mode": "polish"}).status_code == 422 and len(calls) == n
+
+
+@pytest.mark.parametrize("change,status", [
+    ({"reply": "不是 JSON"}, 502),
+    ({"reply": {"intro": "x"}}, 502),
+    ({"stop": "max_tokens"}, 502),
+    ({"stop": "refusal"}, 422),
+])
+def test_bad_answers(ai, change, status):
+    post, _ = ai
+    assert post(**change).status_code == status
+
+
+def test_api_errors_become_messages(ai):
+    import anthropic
+    import httpx
+
+    post, _ = ai
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    r = post(error=anthropic.RateLimitError("busy", response=httpx.Response(429, request=req), body=None))
+    assert r.status_code == 429 and "繁忙" in r.json()["detail"]
+
+
+def test_admin_only_and_needs_key(ai, client, monkeypatch):
+    post, calls = ai
+    login(client, monkeypatch, "alice@x.com")
+    assert post().status_code == 403
+    login(client, monkeypatch, ADMIN)
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert post().status_code == 503
+    assert post({**BODY, "mode": "rewrite"}).status_code == 422
+    assert not calls

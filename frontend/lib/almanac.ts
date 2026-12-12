@@ -331,30 +331,46 @@ export function lunarMonthDay(iso: string): { month: number; day: number; leap: 
   return { month: Math.abs(l.getMonth()), day: l.getDay(), leap: l.getMonth() < 0 };
 }
 
-export type SaintDay = { name: string; religion: "buddhist" | "taoist" | "confucian"; month: number; day: number };
+export type SaintDay = {
+  name: string;
+  religion: "buddhist" | "taoist" | "confucian";
+  /** 万年历默认显示在佛、道、儒一栏的主要节日；其余收在“其他神诞、会日” */
+  major: boolean;
+  month: number; // 第一个日期
+  day: number;
+  /** 有的节日有两说，如孔子诞辰八月廿七、冬月初四 */
+  dates: { month: number; day: number }[];
+};
 
 let saintDays: SaintDay[] | null = null;
 
-/** 历法库收录的佛、道、儒每年一次的节日及其农历日期（给管理页选名字用） */
+/** 历法库收录的佛、道、儒每年一次的节日及其农历日期，按日期排（管理页列出来写简介、仪轨用） */
 export function knownSaintDays(): SaintDay[] {
   if (saintDays) return saintDays;
   const out = new Map<string, SaintDay>();
+  const add = (name: string, religion: SaintDay["religion"], major: boolean, month: number, day: number) => {
+    const had = out.get(name);
+    if (!had) out.set(name, { name, religion, major, month, day, dates: [{ month, day }] });
+    else {
+      had.major ||= major;
+      if (!had.dates.some((x) => x.month === month && x.day === day)) had.dates.push({ month, day });
+    }
+  };
   // 农历丙午年（2026-02-17 至 2027-02-05）逐日走一遍，闰月跳过
   for (let t = Date.UTC(2026, 1, 17); t <= Date.UTC(2027, 1, 5); t += 86_400_000) {
     const d = new Date(t);
     const l = L.Solar.fromYmd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()).getLunar() as FullLunar;
     if (l.getMonth() < 0) continue;
-    const at = { month: l.getMonth(), day: l.getDay() };
+    const [m, day] = [l.getMonth(), l.getDay()];
     const foto = L.Foto.fromLunar(l);
-    // “佛教纪念日”表的名字（月历上显示的）与完整佛历节日表的名字有时不同，如“释迦牟尼佛圣诞”与“释迦牟尼佛诞”
-    for (const name of foto.getOtherFestivals())
-      if (!out.has(name)) out.set(name, { name, religion: "buddhist", ...at });
+    // “佛教纪念日”表（万年历默认显示的）与完整佛历节日表的名字有时不同，如“释迦牟尼佛圣诞”与“释迦牟尼佛诞”
+    for (const name of foto.getOtherFestivals()) add(name, "buddhist", true, m, day);
     for (const f of foto.getFestivals()) {
-      if (f.isEveryMonth() || out.has(f.getName())) continue;
-      out.set(f.getName(), { name: f.getName(), religion: RU.includes(f.getName()) ? "confucian" : "buddhist", ...at });
+      if (f.isEveryMonth()) continue;
+      const ru = RU.includes(f.getName());
+      add(f.getName(), ru ? "confucian" : "buddhist", ru, m, day);
     }
-    for (const f of L.Tao.fromLunar(l).getFestivals())
-      if (!out.has(f.getName())) out.set(f.getName(), { name: f.getName(), religion: "taoist", ...at });
+    for (const f of L.Tao.fromLunar(l).getFestivals()) add(f.getName(), "taoist", TAO_MAJOR.has(f.getName()), m, day);
   }
   saintDays = [...out.values()];
   return saintDays;

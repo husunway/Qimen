@@ -149,3 +149,48 @@ def test_concurrent_updates_retry(box, monkeypatch):
     accounts._update(MEMBER, lambda a: setattr(a, "ai_used", a.used_this_month() + 1) or setattr(a, "month", accounts.this_month()))
     monkeypatch.setattr(accounts, "_read", real_read)
     assert accounts.status(MEMBER).ai_used == 2
+
+
+def test_plan_tabs_default_to_all(client, box, monkeypatch):
+    as_member(client, monkeypatch)
+    assert client.get("/api/account").json()["tabs"] == list(accounts.TABS)
+
+
+Q = {"time": "2025-03-18T17:00", "tz": "Asia/Shanghai", "longitude": "116.41"}
+
+
+def test_admin_limits_tabs_per_plan(client, box, monkeypatch):
+    login(client, monkeypatch, ADMIN)
+    assert client.get("/api/admin/plan-tabs").json()["tabs"]["free"] == list(accounts.TABS)
+    tabs = {"free": ["learn", "yin", "calendar"], "standard": list(accounts.TABS), "premium": list(accounts.TABS)}
+    res = client.put("/api/admin/plan-tabs", json={"tabs": tabs})
+    assert res.status_code == 200, res.text
+    assert res.json()["tabs"]["free"] == ["yin", "calendar", "learn"]  # 按固定顺序
+    # 管理员自己不受限
+    assert client.get("/api/account").json()["tabs"] == list(accounts.TABS)
+    assert client.get("/api/yangpan", params=Q).status_code == 200
+
+    as_member(client, monkeypatch)
+    me = client.get("/api/account").json()
+    assert me["tabs"] == ["yin", "calendar", "learn"]
+    assert client.get("/api/yinpan", params=Q).status_code == 200
+    res = client.get("/api/yangpan", params=Q)
+    assert res.status_code == 403 and "阳盘" in res.json()["detail"]
+    for path in ("/api/yinpan/remedies", "/api/chuxing"):
+        assert client.get(path, params=Q).status_code == 403
+    assert client.get("/api/records").status_code == 403
+    assert client.get("/api/community/posts").status_code == 403
+
+    accounts.set_plan(MEMBER, "standard")
+    assert client.get("/api/records").status_code == 200
+    assert client.get("/api/yangpan", params=Q).status_code == 200
+
+
+def test_plan_tabs_validation(client, box, monkeypatch):
+    login(client, monkeypatch, ADMIN)
+    all_tabs = list(accounts.TABS)
+    assert client.put("/api/admin/plan-tabs", json={"tabs": {"free": [], "standard": all_tabs, "premium": all_tabs}}).status_code == 422
+    assert client.put("/api/admin/plan-tabs", json={"tabs": {"free": all_tabs}}).status_code == 422
+    assert client.put("/api/admin/plan-tabs", json={"tabs": {"free": ["nope"], "standard": all_tabs, "premium": all_tabs}}).status_code == 422
+    as_member(client, monkeypatch)
+    assert client.put("/api/admin/plan-tabs", json={"tabs": {}}).status_code == 403

@@ -123,7 +123,8 @@ def list_all() -> list[dict]:
     """没配置存储时返回空表（万年历照常显示历法库的节日）"""
     if not storage.configured():
         return []
-    return _sorted(_read()[0])
+    # 加英文栏以前存的资料没有这几个字段，补成空字符串，前端不用分辨“没有”和“空”
+    return _sorted([{**dict.fromkeys(ENGLISH_FIELDS, ""), **f} for f in _read()[0]])
 
 
 def _check_name(items: list[dict], name: str, skip_id: str | None = None) -> None:

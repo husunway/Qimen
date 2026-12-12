@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { fetchAccount } from "@/lib/account";
+import { TABS, type Tab } from "@/lib/tabs";
 import { tr, useT } from "@/lib/i18n";
 import { loadSettings, nowIn, saveSettings } from "@/lib/settings";
 import { useApi } from "@/lib/useApi";
@@ -25,18 +27,23 @@ type Query = { time: string; settings: Settings };
 const loadCalendar = () => import("./Calendar");
 const Calendar = dynamic(loadCalendar, { ssr: false, loading: () => <p className="hint">{tr("正在载入万年历……", "Loading the calendar…")}</p> });
 
-export const TABS = [
-  ["yin", "阴盘", "Yin chart"],
-  ["yang", "阳盘", "Yang chart"],
-  ["remedy", "化解", "Remedies"],
-  ["chuxing", "出行", "Travel"],
-  ["calendar", "万年历", "Calendar"],
-  ["community", "求测", "Community"],
-  ["ai", "AI 分析", "AI reading"],
-  ["history", "历史", "History"],
-  ["learn", "学习", "Learn"],
-] as const;
-export type Tab = (typeof TABS)[number][0];
+export type { Tab };
+
+const ALL_TABS: Tab[] = TABS.map(([id]) => id);
+const TABS_KEY = "qimen.tabs"; // 上次取到的可用功能页，打开时先按它显示，免得闪一下
+
+function cachedTabs(): Tab[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TABS_KEY) ?? "null");
+    if (Array.isArray(saved)) {
+      const tabs = ALL_TABS.filter((id) => saved.includes(id));
+      if (tabs.length) return tabs;
+    }
+  } catch {
+    // 存的不是 JSON，当作没存
+  }
+  return ALL_TABS;
+}
 
 const isTab = (s: string): s is Tab => TABS.some(([t]) => t === s);
 
@@ -58,7 +65,10 @@ export function ChartApp({ auth }: { auth: Auth }) {
   const [tab, setTabState] = useState<Tab>("yin");
   const [gate, setGate] = useState<ChuxingGate>("开"); // 出行诀用哪个门
   const [learnPage, setLearnPage] = useState<LearnPage>("paipan");
+  // 订阅能用的功能页（管理员在管理页设定）；服务器也会拒绝没开的功能
+  const [allowed, setAllowed] = useState<Tab[]>(ALL_TABS);
   const t = useT();
+  const signedIn = !!auth.user;
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -66,9 +76,32 @@ export function ChartApp({ auth }: { auth: Auth }) {
       setQuery({ settings, time: nowIn(settings.tz) });
       const hash = location.hash.slice(1);
       if (isTab(hash)) setTabState(hash);
+      setAllowed(cachedTabs());
     });
     return () => cancelAnimationFrame(id);
   }, []);
+
+  useEffect(() => {
+    if (!signedIn) return; // 本机开发不用登录，全部能用
+    let cancelled = false;
+    fetchAccount()
+      .then((s) => {
+        const tabs = ALL_TABS.filter((id) => s.tabs?.includes(id) ?? true);
+        if (cancelled || !tabs.length) return;
+        localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
+        setAllowed(tabs);
+      })
+      .catch(() => undefined); // 取不到就按上次的显示
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn]);
+
+  // 当前页不在订阅里时换到第一个能用的
+  const current: Tab = allowed.includes(tab) ? tab : allowed[0];
+  useEffect(() => {
+    if (query && current !== tab) history.replaceState(null, "", `#${current}`);
+  }, [query, current, tab]);
 
   // 提前下载万年历，让 Service Worker 缓存住，断网也能打开
   useEffect(() => {
@@ -77,8 +110,9 @@ export function ChartApp({ auth }: { auth: Auth }) {
   }, []);
 
   function setTab(next: Tab) {
-    setTabState(next);
-    history.replaceState(null, "", `#${next}`);
+    const to = allowed.includes(next) ? next : allowed[0];
+    setTabState(to);
+    history.replaceState(null, "", `#${to}`);
   }
 
   const longitudeMissing =
@@ -88,9 +122,9 @@ export function ChartApp({ auth }: { auth: Auth }) {
 
   // 阴盘总是要排（化解、AI 分析都用它）；阳盘和化解只在打开时才请求
   const yin = useApi<Chart>(url("/api/yinpan", true));
-  const yang = useApi<YangChart>(url("/api/yangpan", tab === "yang"));
-  const remedy = useApi<RemedyReport>(url("/api/yinpan/remedies", tab === "remedy"));
-  const chuxingUrl = url("/api/chuxing", tab === "chuxing");
+  const yang = useApi<YangChart>(url("/api/yangpan", current === "yang"));
+  const remedy = useApi<RemedyReport>(url("/api/yinpan/remedies", current === "remedy"));
+  const chuxingUrl = url("/api/chuxing", current === "chuxing");
   const chuxing = useApi<ChuxingPlan>(chuxingUrl && `${chuxingUrl}&gate=${encodeURIComponent(gate)}`);
 
   if (!query) return null;
@@ -110,14 +144,14 @@ export function ChartApp({ auth }: { auth: Auth }) {
     setQuery({ time, settings: next });
   }
 
-  const usesChart = tab !== "history" && tab !== "learn" && tab !== "calendar" && tab !== "community";
+  const usesChart = current !== "history" && current !== "learn" && current !== "calendar" && current !== "community";
   const error = longitudeMissing
     ? t("请填写经度，或关闭真太阳时。", "Enter a longitude, or turn off true solar time.")
-    : tab === "yang"
+    : current === "yang"
       ? yang.error
-      : tab === "remedy"
+      : current === "remedy"
         ? yin.error || remedy.error
-        : tab === "chuxing"
+        : current === "chuxing"
           ? chuxing.error
         : usesChart
           ? yin.error
@@ -127,12 +161,12 @@ export function ChartApp({ auth }: { auth: Auth }) {
   return (
     <>
       <nav className="tabs" aria-label={t("功能", "Sections")}>
-        {TABS.map(([id, zh, en]) => (
+        {TABS.filter(([id]) => allowed.includes(id)).map(([id, zh, en]) => (
           <button
             key={id}
             type="button"
-            className={id === tab ? "active" : ""}
-            aria-current={id === tab ? "page" : undefined}
+            className={id === current ? "active" : ""}
+            aria-current={id === current ? "page" : undefined}
             onClick={() => setTab(id)}
           >
             {t(zh, en)}
@@ -163,7 +197,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      {tab === "learn" && (
+      {current === "learn" && (
         <>
           <div className="cx-gates learn-pages" role="radiogroup" aria-label={t("学习内容", "Lessons")}>
             {LEARN_PAGES.map(([id, zh, en]) => (
@@ -192,21 +226,21 @@ export function ChartApp({ auth }: { auth: Auth }) {
         </>
       )}
 
-      {tab === "yin" && yinChart && !error && (
+      {current === "yin" && yinChart && !error && (
         <>
           <Summary chart={yinChart} ju={yinJu(yinChart)} />
           <PlateView plate={yinChart.plate} withHidden />
         </>
       )}
 
-      {tab === "yang" && yang.data && !error && (
+      {current === "yang" && yang.data && !error && (
         <>
           <Summary chart={yang.data} ju={yangJu(yang.data)} />
           <PlateView plate={yang.data.plate} withHidden={false} />
         </>
       )}
 
-      {tab === "remedy" && yinChart && !error && (
+      {current === "remedy" && yinChart && !error && (
         <>
           <Summary chart={yinChart} ju={yinJu(yinChart)} />
           <PlateGrid plate={yinChart.plate} markHarms />
@@ -214,7 +248,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
         </>
       )}
 
-      {tab === "calendar" && (
+      {current === "calendar" && (
         <Calendar
           onPick={(t) => {
             setTime(t);
@@ -224,7 +258,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
         />
       )}
 
-      {tab === "community" &&
+      {current === "community" &&
         (auth.storage && auth.user ? (
           <Community
             time={time}
@@ -240,7 +274,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
           <p className="hint">{t("求测社区需要登录，并且服务器配置了存储才能使用。", "The community needs you to sign in, and the server must have storage configured.")}</p>
         ))}
 
-      {tab === "chuxing" && chuxing.data && !error && (
+      {current === "chuxing" && chuxing.data && !error && (
         <Chuxing
           plan={chuxing.data}
           gate={gate}
@@ -258,7 +292,7 @@ export function ChartApp({ auth }: { auth: Auth }) {
       {!longitudeMissing && (
         <AnalysisPanel
           auth={auth}
-          tab={tab}
+          tab={current}
           chart={yinChart}
           time={time}
           settings={settings}

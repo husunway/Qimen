@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  fetchAccount, listAccounts, markCouponUsed, removeAccount, setPlan, type AccountRow, type Plan, type PlanId,
+  fetchAccount, getPlanTabs, listAccounts, markCouponUsed, removeAccount, savePlanTabs, setPlan,
+  type AccountRow, type Plan, type PlanId, type PlanTabs,
 } from "@/lib/account";
 import { tr, useT } from "@/lib/i18n";
 import AdminFestivals from "./AdminFestivals";
+import { TABS, type Tab } from "@/lib/tabs";
 
 type Data = { accounts: AccountRow[]; plans: Record<PlanId, Plan> };
 type State =
@@ -104,6 +106,8 @@ export function Admin() {
           </li>
         ))}
       </ul>
+
+      <PlanTabsEditor planName={planName} />
 
       <h2>{t("添加账号", "Add an account")}</h2>
       <p className="hint">{t("加进来的邮箱就可以登录。账号已存在时，按这里选的订阅修改。", "Added emails can sign in. If the account exists, its plan changes to the one chosen here.")}</p>
@@ -250,5 +254,92 @@ export function Admin() {
 
       <AdminFestivals />
     </section>
+  );
+}
+
+/** 每种订阅能用哪些功能页。勾选即保存；服务器同样按这里拒绝没开的功能。 */
+function PlanTabsEditor({ planName }: { planName: (id: PlanId) => string }) {
+  const t = useT();
+  const [tabs, setTabs] = useState<PlanTabs | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    getPlanTabs()
+      .then((r) => !cancelled && setTabs(r.tabs))
+      .catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function toggle(plan: PlanId, tab: Tab, on: boolean) {
+    if (!tabs) return;
+    const next = { ...tabs, [plan]: on ? [...tabs[plan], tab] : tabs[plan].filter((x) => x !== tab) };
+    if (!next[plan].length) {
+      setError(t("每种订阅至少要开一个功能页。", "Each plan needs at least one tab."));
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setTabs(next);
+    try {
+      setTabs((await savePlanTabs(next)).tabs);
+    } catch (e) {
+      setTabs(tabs);
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <h2>{t("订阅的功能页", "Tabs per plan")}</h2>
+      <p className="hint">
+        {t(
+          "勾选每种订阅能用的功能页，勾选后立即保存。没开的功能页用户看不到，服务器也会拒绝相应的请求；改动最多一分钟后对所有用户生效。管理员不受限制。",
+          "Tick the tabs each plan can use; changes save right away. Users don't see tabs their plan lacks, and the server refuses those requests too. Changes reach every user within a minute. The admin isn't limited.",
+        )}
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {tabs && (
+        <div className="table-wrap">
+          <table className="admin-table plan-tabs" aria-busy={saving}>
+            <thead>
+              <tr>
+                <th>{t("功能页", "Tab")}</th>
+                {PLAN_IDS.map((id) => (
+                  <th key={id}>{planName(id)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {TABS.map(([tab, zh, en]) => (
+                <tr key={tab}>
+                  <td>{t(zh, en)}</td>
+                  {PLAN_IDS.map((id) => (
+                    <td key={id}>
+                      <input
+                        type="checkbox"
+                        aria-label={t(`${planName(id)}：${zh}`, `${planName(id)}: ${en}`)}
+                        checked={tabs[id].includes(tab)}
+                        disabled={saving}
+                        onChange={(e) => toggle(id, tab, e.target.checked)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
   );
 }

@@ -21,6 +21,15 @@ from .i18n import LangMiddleware, is_en, tr
 app = FastAPI(title="奇门遁甲排盘 API")
 app.add_middleware(LangMiddleware)
 
+
+def need_tab(tab: accounts.TabId):
+    """订阅里没开这个功能页时拒绝（403）。管理员在管理页设定每种订阅能用哪些。"""
+
+    def check(user: Annotated[str | None, Depends(auth.require_user)]) -> None:
+        accounts.check_tab(user, tab)
+
+    return Depends(check)
+
 TIMEZONES = available_timezones()
 
 
@@ -78,7 +87,7 @@ def yinpan(params: Annotated[ChartParams, Query()]) -> Chart:
     return params.chart()
 
 
-@app.get("/api/yinpan/remedies", dependencies=[Depends(auth.require_user)])
+@app.get("/api/yinpan/remedies", dependencies=[need_tab("remedy")])
 def yinpan_remedies(params: Annotated[ChartParams, Query()]) -> remedies.RemedyReport:
     chart = params.chart()
     day_date = moment(params.time, **params.place).day_date
@@ -90,14 +99,14 @@ class ChuxingParams(ChartParams):
     gate: chuxing.GateName = Field("开", description="用哪个门出行：开、休、生、景、伤、杜、死、惊")
 
 
-@app.get("/api/chuxing", dependencies=[Depends(auth.require_user)])
+@app.get("/api/chuxing", dependencies=[need_tab("chuxing")])
 def chuxing_plan(params: Annotated[ChuxingParams, Query()]) -> chuxing.Plan:
     """奇门出行诀：当前时辰该门的吉方、吉格、评分，以及之后几天每个时辰的结果。"""
     params.check()
     return chuxing.plan(params.time, params.place, params.days, params.gate)
 
 
-@app.get("/api/yangpan", dependencies=[Depends(auth.require_user)])
+@app.get("/api/yangpan", dependencies=[need_tab("yang")])
 def yangpan_chart(params: Annotated[YangParams, Query()]) -> yangpan.YangChart:
     params.check()
     return yangpan.compute(params.time, method=params.method, **params.place)
@@ -174,7 +183,7 @@ def logout(response: Response) -> dict:
     return {"ok": True}
 
 
-@app.post("/api/yinpan/analysis")
+@app.post("/api/yinpan/analysis", dependencies=[need_tab("ai")])
 async def analysis(
     request: AnalysisRequest,
     user: Annotated[str | None, Depends(auth.require_user)],
@@ -238,17 +247,17 @@ def save_record(body: SaveRecord, user: UserEmail) -> dict:
     return storage.save(user, record, body.html, body.title)
 
 
-@app.get("/api/records")
+@app.get("/api/records", dependencies=[need_tab("history")])
 def list_records(user: UserEmail) -> dict:
     return {"records": storage.list_records(user)}
 
 
-@app.get("/api/records/{record_id}")
+@app.get("/api/records/{record_id}", dependencies=[need_tab("history")])
 def load_record(record_id: RecordId, user: UserEmail) -> dict:
     return storage.load(user, record_id)
 
 
-@app.get("/api/records/{record_id}/html", response_class=HTMLResponse)
+@app.get("/api/records/{record_id}/html", response_class=HTMLResponse, dependencies=[need_tab("history")])
 def record_html(record_id: RecordId, user: UserEmail) -> HTMLResponse:
     # 报告里有 AI 写的内容：放进沙箱，不能跑脚本、拿不到本站 cookie
     return HTMLResponse(
@@ -296,6 +305,22 @@ def admin_set_plan(email: Email, body: AccountUpdate) -> dict:
     """设置订阅；账户不存在就新建，也就是把这个邮箱加进登录名单。"""
     accounts.set_plan(email.lower(), body.plan, body.note)
     return {"ok": True}
+
+
+class PlanTabs(BaseModel):
+    tabs: dict[accounts.PlanId, list[accounts.TabId]]
+
+
+@app.get("/api/admin/plan-tabs", dependencies=[Depends(require_admin)])
+def admin_plan_tabs() -> dict:
+    """每种订阅能用的功能页。"""
+    return {"tabs": accounts.plan_tabs(), "all": accounts.TABS}
+
+
+@app.put("/api/admin/plan-tabs", dependencies=[Depends(require_admin)])
+def admin_set_plan_tabs(body: PlanTabs) -> dict:
+    storage.container()  # 存储没配置时直接 503
+    return {"tabs": accounts.set_plan_tabs(body.tabs)}
 
 
 @app.delete("/api/admin/accounts/{email}", dependencies=[Depends(require_admin)])
@@ -445,31 +470,31 @@ class Redeem(BaseModel):
     percent: int
 
 
-@app.get("/api/community/profile")
+@app.get("/api/community/profile", dependencies=[need_tab("community")])
 def community_profile(user: UserEmail) -> dict:
     """昵称、奖励点、折扣券和规则。"""
     return community.profile(user)
 
 
-@app.put("/api/community/profile")
+@app.put("/api/community/profile", dependencies=[need_tab("community")])
 def community_nickname(body: Nickname, user: UserEmail) -> dict:
     return community.set_nickname(user, body.nickname)
 
 
-@app.post("/api/community/redeem")
+@app.post("/api/community/redeem", dependencies=[need_tab("community")])
 def community_redeem(body: Redeem, user: UserEmail) -> dict:
     """用奖励点兑换高级版折扣券。"""
     return community.redeem(user, body.percent)
 
 
-@app.get("/api/community/posts")
+@app.get("/api/community/posts", dependencies=[need_tab("community")])
 def community_posts(
     user: UserEmail, which: Literal["open", "closed", "mine", "answered"] = "open"
 ) -> dict:
     return {"posts": community.list_posts(user, which)}
 
 
-@app.post("/api/community/posts")
+@app.post("/api/community/posts", dependencies=[need_tab("community")])
 def community_create(body: NewPost, user: UserEmail) -> dict:
     """发起求测：分享起局时间、地点设置和问题。时间和地点按排盘接口同样检查。"""
     s = body.settings
@@ -485,33 +510,33 @@ def community_create(body: NewPost, user: UserEmail) -> dict:
     return community.create(user, body.question, body.time, s.model_dump())
 
 
-@app.get("/api/community/posts/{post_id}")
+@app.get("/api/community/posts/{post_id}", dependencies=[need_tab("community")])
 def community_post(post_id: PostId, user: UserEmail) -> dict:
     return community.get(user, post_id)
 
 
-@app.delete("/api/community/posts/{post_id}")
+@app.delete("/api/community/posts/{post_id}", dependencies=[need_tab("community")])
 def community_delete(post_id: PostId, user: UserEmail) -> dict:
     community.delete_post(user, post_id)
     return {"ok": True}
 
 
-@app.post("/api/community/posts/{post_id}/answers")
+@app.post("/api/community/posts/{post_id}/answers", dependencies=[need_tab("community")])
 def community_answer(post_id: PostId, body: NewAnswer, user: UserEmail) -> dict:
     return community.answer(user, post_id, body.text)
 
 
-@app.delete("/api/community/posts/{post_id}/answers/{answer_id}")
+@app.delete("/api/community/posts/{post_id}/answers/{answer_id}", dependencies=[need_tab("community")])
 def community_delete_answer(post_id: PostId, answer_id: AnswerId, user: UserEmail) -> dict:
     return community.delete_answer(user, post_id, answer_id)
 
 
-@app.put("/api/community/posts/{post_id}/answers/{answer_id}/stars")
+@app.put("/api/community/posts/{post_id}/answers/{answer_id}/stars", dependencies=[need_tab("community")])
 def community_rate(post_id: PostId, answer_id: AnswerId, body: Rating, user: UserEmail) -> dict:
     return community.rate(user, post_id, answer_id, body.stars)
 
 
-@app.post("/api/community/posts/{post_id}/close")
+@app.post("/api/community/posts/{post_id}/close", dependencies=[need_tab("community")])
 def community_close(post_id: PostId, user: UserEmail) -> dict:
     """结帖：评分最高的预测得奖励点。"""
     return community.close(user, post_id)

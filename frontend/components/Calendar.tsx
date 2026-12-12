@@ -103,7 +103,7 @@ function useFestivalNotes(): FestivalNote[] {
   return useApi<{ festivals: FestivalNote[] }>("/api/festivals").data?.festivals ?? [];
 }
 
-const short = (s: string, n = 160) => (s.length > n ? `${s.slice(0, n)}…` : s);
+const short = (s: string | undefined, n = 160) => (!s ? "" : s.length > n ? `${s.slice(0, n)}…` : s);
 
 /** 冲煞：冲(甲子)鼠 煞北 → Clash Rat (Jia-Zi), sha north */
 function clashText(lang: Lang, chong: string, sha: string) {

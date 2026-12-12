@@ -1,6 +1,7 @@
 """账户与订阅：每个账号一种订阅，限制每月 AI 分析次数和可存的记录数。
 
-- 免费版：每月 3 次 AI 分析，最多存 3 条记录；标准版 30、30；高级版 300、300。三种的功能都一样。
+- 免费版：每月 3 次 AI 分析，最多存 3 条记录；标准版 30、30；高级版 300、300。
+- 每种订阅能用哪些功能页由管理员设定（存在 _plan_tabs.json），没设过时全部能用。
 - 账户存在 Azure Blob Storage 的 _accounts/<邮箱>.json，和历史记录同一个容器。
 - 能登录的人 = 环境变量 ALLOWED_EMAILS 里的邮箱 + 管理员在管理页面加过的账户 + 管理员本人。
   名单里的人第一次登录时自动建免费版账户。
@@ -50,6 +51,11 @@ PLANS: dict[str, Plan] = {
     "premium": Plan("高级版", 300, 300),
 }
 PLAN_EN = {"free": "Free", "standard": "Standard", "premium": "Premium", "admin": "Admin", "local": "Local dev"}
+
+# 首页的功能页，顺序同前端 ChartApp 的 TABS。管理员可以设定每种订阅能用哪些；没设过时全部能用。
+TabId = Literal["yin", "yang", "remedy", "chuxing", "calendar", "community", "ai", "history", "learn"]
+TABS: tuple[str, ...] = ("yin", "yang", "remedy", "chuxing", "calendar", "community", "ai", "history", "learn")
+TABS_BLOB = "_plan_tabs.json"
 
 
 def plan_label(plan_id: str) -> str:
@@ -200,6 +206,7 @@ class Status:
     records_used: int
     admin: bool
     plans: dict[str, Plan] = field(default_factory=lambda: PLANS)
+    tabs: list[str] = field(default_factory=lambda: list(TABS))  # 这个账号能用的功能页
 
 
 def _plan_of(email: str | None) -> tuple[str, Plan | None, Account | None]:
@@ -222,6 +229,77 @@ def status(email: str | None) -> Status:
         records_limit=plan.records if plan else None,
         records_used=records,
         admin=is_admin(email),
+        tabs=plan_tabs()[plan_id] if plan else list(TABS),
+    )
+
+
+# ---- 每种订阅能用的功能页 ----
+
+def _all_tabs() -> dict[str, list[str]]:
+    return {plan_id: list(TABS) for plan_id in PLANS}
+
+
+def plan_tabs() -> dict[str, list[str]]:
+    """每种订阅能用的功能页。没配置存储或管理员没设过时全部能用；缓存一会儿，因为每个受限的请求都要查。"""
+    if not storage.configured():
+        return _all_tabs()
+    hit = _cache.get("tabs")
+    if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    result = _all_tabs()
+    try:
+        saved = json.loads(storage.container().download_blob(TABS_BLOB).readall())
+        for plan_id, tabs in saved.items():
+            if plan_id in result and isinstance(tabs, list):
+                result[plan_id] = [t for t in TABS if t in tabs]  # 去掉不认识的、按固定顺序
+    except ResourceNotFoundError:
+        pass
+    except (AzureError, ValueError) as e:
+        log.warning("cannot read plan tabs: %s", type(e).__name__)
+        return result  # 读不到时不缓存，下次再试
+    _cache["tabs"] = (time.monotonic(), result)
+    return result
+
+
+def set_plan_tabs(tabs: dict[str, list[str]]) -> dict[str, list[str]]:
+    if set(tabs) != set(PLANS):
+        raise HTTPException(422, tr("要给每种订阅都设定功能页", "Set the tabs for every plan"))
+    clean = {plan_id: [t for t in TABS if t in tabs[plan_id]] for plan_id in PLANS}
+    if any(not v for v in clean.values()):
+        raise HTTPException(422, tr("每种订阅至少要开一个功能页", "Each plan needs at least one tab"))
+    body = json.dumps(clean).encode()
+    box = storage.container()
+    settings = ContentSettings(content_type="application/json")
+    try:
+        try:
+            box.upload_blob(TABS_BLOB, body, overwrite=True, content_settings=settings)
+        except ResourceNotFoundError:  # 容器还没建
+            try:
+                box.create_container()
+            except ResourceExistsError:
+                pass
+            box.upload_blob(TABS_BLOB, body, overwrite=True, content_settings=settings)
+    except AzureError as e:
+        raise _fail(e) from e
+    _cache.pop("tabs", None)
+    return clean
+
+
+TAB_NAMES = {
+    "yin": ("阴盘", "Yin chart"), "yang": ("阳盘", "Yang chart"), "remedy": ("化解", "Remedies"),
+    "chuxing": ("出行", "Travel"), "calendar": ("万年历", "Calendar"), "community": ("求测", "Community"),
+    "ai": ("AI 分析", "AI reading"), "history": ("历史", "History"), "learn": ("学习", "Learn"),
+}
+
+
+def check_tab(email: str | None, tab: str) -> None:
+    """订阅里没开这个功能页时抛 403。管理员、本机开发不限。"""
+    plan_id, plan, _ = _plan_of(email)
+    if plan is None or tab in plan_tabs()[plan_id]:
+        return
+    zh, en = TAB_NAMES[tab]
+    raise HTTPException(
+        403, tr(f"{plan.name}不包含“{zh}”功能，请管理员升级订阅。", f"The {plan_label(plan_id)} plan doesn't include {en}. Ask the admin to upgrade your plan.")
     )
 
 

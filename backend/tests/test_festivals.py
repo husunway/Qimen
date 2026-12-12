@@ -96,3 +96,15 @@ def test_requires_login(act, client, box):
     act(USER)  # 打开登录
     client.cookies.clear()
     assert client.get("/api/festivals").status_code == 401
+
+
+def test_old_entries_get_empty_english_fields(monkeypatch):
+    """加英文栏以前存的资料没有英文字段；列出来时补成空字符串，前端不会读到 undefined"""
+    from qimen import festivals
+
+    old = {"id": "a", "name": "太乙救苦天尊圣诞", "religion": "taoist", "month": 11, "day": 11, "intro": "简介", "ritual": "仪轨", "updated": "t"}
+    monkeypatch.setattr(festivals.storage, "configured", lambda: True)
+    monkeypatch.setattr(festivals, "_read", lambda: ([dict(old)], "etag"))
+    [item] = festivals.list_all()
+    assert (item["name_en"], item["intro_en"], item["ritual_en"]) == ("", "", "")
+    assert item["intro"] == "简介"

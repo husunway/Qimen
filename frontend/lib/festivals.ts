@@ -2,9 +2,9 @@
  * 宗教节日资料：管理员在管理页加入节日的名字、仪轨和简介，万年历上显示。
  * 名字与历法库的节日同名时附在那个节日上；填了农历月日的，在那天显示（即使历法库没有）。
  */
-import { lunarMonthDay } from "./almanac";
-import { festivalEn } from "./almanacEn";
-import { type Lang, tr } from "./i18n";
+import { lunarMonthDay } from "./almanac.ts";
+import { festivalEn } from "./almanacEn.ts";
+import { type Lang, tr } from "./i18n.ts";
 
 export type Religion = "buddhist" | "taoist" | "confucian" | "other";
 export const RELIGIONS: Religion[] = ["buddhist", "taoist", "confucian", "other"];
@@ -94,7 +94,10 @@ export type NoteText = { name: string; intro: string; ritual: string; untranslat
  * 按语言取节日资料的名字、简介、仪轨：中文版用中文；英文版只用英文，还没译的栏留空、untranslated 为 true
  * （服务器会在后台补译）；对照版两种都给。
  */
-export function noteIn(n: FestivalNote, lang: Lang): NoteText {
+export function noteIn(note: FestivalNote, lang: Lang): NoteText {
+  // 早先存的资料没有英文栏（字段不存在，不是空字符串），一律当空字符串处理
+  const n = { ...NO_TEXTS, ...note };
+  for (const k of ["name", "intro", "ritual", "name_en", "intro_en", "ritual_en"] as const) n[k] = n[k] ?? "";
   const untranslated = (!!n.intro && !n.intro_en) || (!!n.ritual && !n.ritual_en);
   if (lang === "zh") return { name: n.name, intro: n.intro, ritual: n.ritual, untranslated: false };
   const nameEn = n.name_en || festivalEn(n.name) || "";

@@ -1,4 +1,5 @@
 import { tr } from "./i18n";
+import type { Tab } from "./tabs";
 /**
  * 订阅与用量：/api/account 给当前账号；/api/admin/* 只有管理员能用。
  * AI 分析结束、存或删记录后广播 ACCOUNT_CHANGED，用量显示随之刷新。
@@ -17,6 +18,7 @@ export type AccountStatus = {
   records_used: number;
   admin: boolean;
   plans: Record<PlanId, Plan>;
+  tabs: Tab[]; // 这个账号能用的功能页
 };
 
 export type AccountRow = {
@@ -72,3 +74,14 @@ export const markCouponUsed = (email: string, couponId: string) =>
 
 export const removeAccount = (email: string) =>
   call<{ ok: true }>(`/api/admin/accounts/${encodeURIComponent(email)}`, { method: "DELETE" });
+
+export type PlanTabs = Record<PlanId, Tab[]>;
+
+export const getPlanTabs = () => call<{ tabs: PlanTabs }>("/api/admin/plan-tabs");
+
+export const savePlanTabs = (tabs: PlanTabs) =>
+  call<{ tabs: PlanTabs }>("/api/admin/plan-tabs", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tabs }),
+  });

@@ -106,3 +106,14 @@ test("英文版的悬停说明没有汉字", async () => {
   }
   assert.deepEqual(bad, []);
 });
+
+test("早先存的节日资料没有英文栏时，英文版不出错也不显示中文", async () => {
+  const { noteIn } = await import("../lib/festivals.ts");
+  const old = { id: "x", updated: "", name: "太乙救苦天尊圣诞", religion: "taoist", month: 11, day: 11, intro: "简介", ritual: "仪轨" };
+  const en = noteIn(old as never, "en");
+  assert.equal(en.intro, "");
+  assert.equal(en.ritual, "");
+  assert.equal(en.untranslated, true);
+  assert.ok(!CJK.test(en.name));
+  assert.equal(noteIn(old as never, "bi").intro, "简介");
+});

@@ -4,14 +4,14 @@ from datetime import datetime
 from typing import Annotated, Literal
 from zoneinfo import available_timezones
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Path, Query, Response
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from . import accounts, auth
 from .analysis import build_prompt, make_backend, stream_analysis
-from . import chuxing, community, festival_ai, festivals, remedies, storage, yangpan
+from . import chuxing, community, festival_ai, festivals, logins, remedies, storage, yangpan
 from .facts import describe
 from .screen import reject_reason
 from .yinpan import Chart, YearBy, compute, moment
@@ -127,11 +127,18 @@ class SignIn(BaseModel):
 
 
 @app.post("/api/auth/session")
-def sign_in(body: SignIn, response: Response) -> dict:
-    """用第三方 ID token 换本站会话 cookie。同步函数，取公钥的网络请求在线程池里跑。"""
-    user = auth.verify_id_token(body.provider, body.id_token)
+def sign_in(body: SignIn, request: Request, response: Response) -> dict:
+    """用第三方 ID token 换本站会话 cookie。同步函数，取公钥的网络请求在线程池里跑。每次尝试都记进登录记录。"""
+    try:
+        user = auth.verify_id_token(body.provider, body.id_token)
+    except auth.Rejected as e:
+        logins.record(request, email=e.email, provider=body.provider, via="web", ok=False,
+                      reason=e.reason, email_checked=e.email_checked)
+        log.info("sign-in refused (%s) for %s via %s", e.reason, e.email or "?", body.provider)
+        raise
     accounts.ensure(user.email)
     auth.issue_session(response, user)
+    logins.record(request, email=user.email, provider=user.provider, via="web", ok=True)
     log.info("signed in %s via %s", user.email, user.provider)
     return {"email": user.email, "provider": user.provider}
 
@@ -164,15 +171,20 @@ APP_LOGIN_FAILED = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 
 @app.get("/api/auth/app-exchange", response_model=None)
 def app_exchange(
-    code: Annotated[str, Query(max_length=4096)], verifier: Annotated[str, Query(max_length=128)]
+    request: Request, code: Annotated[str, Query(max_length=4096)], verifier: Annotated[str, Query(max_length=128)]
 ) -> Response:
     """iPhone App 登录第 3 步：App 在自己的网页视图里打开此地址，核对后发会话 cookie 并回到首页。"""
     try:
         user = auth.redeem_app_code(code, verifier)
+    except auth.Rejected as e:
+        logins.record(request, email=e.email, provider="", via="app", ok=False,
+                      reason=e.reason, email_checked=e.email_checked)
+        return HTMLResponse(APP_LOGIN_FAILED.format(reason=e.detail), status_code=e.status_code)
     except HTTPException as e:
         return HTMLResponse(APP_LOGIN_FAILED.format(reason=e.detail), status_code=e.status_code)
     response = RedirectResponse("/", status_code=303)
     auth.issue_session(response, user)
+    logins.record(request, email=user.email, provider=user.provider, via="app", ok=True)
     log.info("signed in %s via %s (iPhone app)", user.email, user.provider)
     return response
 
@@ -298,6 +310,12 @@ class AccountUpdate(BaseModel):
 def admin_accounts() -> dict:
     storage.container()  # 存储没配置时直接 503
     return {"accounts": accounts.list_accounts(), "plans": accounts.PLANS}
+
+
+@app.get("/api/admin/logins", dependencies=[Depends(require_admin)])
+def admin_logins() -> dict:
+    """最近 14 天的登录尝试（成功和被拒的），最新在前。"""
+    return {"attempts": logins.recent(), "days": logins.KEEP_DAYS}
 
 
 @app.put("/api/admin/accounts/{email}", dependencies=[Depends(require_admin)])

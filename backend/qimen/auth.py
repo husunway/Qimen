@@ -60,6 +60,30 @@ class User:
     provider: Provider
 
 
+class Rejected(HTTPException):
+    """登录被拒：除了给用户看的 detail，还带原因代码和（知道时）邮箱，供登录记录用。
+
+    reason: unsupported 不支持的登录方式、service 连不上登录服务、invalid 凭证无效或过期、
+    unverified 邮箱没验证、not_allowed 不在名单里。
+    email_checked 为 False 时邮箱取自没核验过的凭证，只能作参考。
+    """
+
+    def __init__(self, status: int, detail: str, reason: str, email: str = "", email_checked: bool = True):
+        super().__init__(status, detail)
+        self.reason = reason
+        self.email = email
+        self.email_checked = email_checked
+
+
+def claimed_email(token: str, field: str = "email") -> str:
+    """不验签名读出凭证里自称的邮箱，只用于登录记录，不能用来放行。"""
+    try:
+        claims = jwt.decode(token, options={"verify_signature": False})
+    except jwt.PyJWTError:
+        return ""
+    return str(claims.get(field) or "").strip().lower()[:254]
+
+
 def client_ids() -> dict[str, str]:
     """已配置的登录方式及其 Client ID（Client ID 本来就是公开的）。"""
     out = {}
@@ -97,7 +121,8 @@ def verify_id_token(provider: str, token: str) -> User:
     cfg = PROVIDERS.get(provider)
     client_id = client_ids().get(provider)
     if not cfg or not client_id:
-        raise HTTPException(400, tr("不支持这种登录方式", "This sign-in method isn't supported"))
+        raise Rejected(400, tr("不支持这种登录方式", "This sign-in method isn't supported"), "unsupported",
+                       claimed_email(token), False)
     try:
         claims = jwt.decode(
             token,
@@ -108,27 +133,29 @@ def verify_id_token(provider: str, token: str) -> User:
             options={"require": ["exp", "iat", "iss", "aud", "sub"]},
         )
     except jwt.PyJWKClientConnectionError:
-        raise HTTPException(503, tr("暂时无法连接登录服务核验身份，请稍后再试", "Can't reach the sign-in service to verify you. Please try again later")) from None
+        raise Rejected(503, tr("暂时无法连接登录服务核验身份，请稍后再试", "Can't reach the sign-in service to verify you. Please try again later"),
+                       "service", claimed_email(token), False) from None
     except (jwt.PyJWTError, ValueError):
-        raise HTTPException(401, tr("登录凭证无效或已过期，请重新登录", "The sign-in token is invalid or expired. Please sign in again")) from None
+        raise Rejected(401, tr("登录凭证无效或已过期，请重新登录", "The sign-in token is invalid or expired. Please sign in again"),
+                       "invalid", claimed_email(token), False) from None
 
     email = str(claims.get("email", "")).strip().lower()
     if provider == "microsoft":
         match = MS_ISSUER.fullmatch(str(claims["iss"]))
         if not match or match.group(1) != claims.get("tid"):
-            raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
+            raise Rejected(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"), "invalid", email, False)
         # 工作、学校账号的 email 可由租户管理员随意填写，只有微软确认过域名归属（xms_edov）才可信
         verified = claims.get("tid") == MS_CONSUMER_TENANT or claims.get("xms_edov") in (True, "true", "1", 1)
     else:
         if claims["iss"] not in cfg.issuers:
-            raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
+            raise Rejected(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"), "invalid", email, False)
         # Apple 的 email_verified 是字符串 "true"
         verified = claims.get("email_verified") in (True, "true")
 
     if not email or not verified:
-        raise HTTPException(403, tr("这个账号的邮箱没有经过验证，无法用来登录", "This account's email isn't verified, so it can't sign in"))
+        raise Rejected(403, tr("这个账号的邮箱没有经过验证，无法用来登录", "This account's email isn't verified, so it can't sign in"), "unverified", email)
     if not accounts.allowed(email):
-        raise HTTPException(403, tr(f"{email} 没有使用权限", f"{email} isn't authorized"))
+        raise Rejected(403, tr(f"{email} 没有使用权限", f"{email} isn't authorized"), "not_allowed", email)
     return User(email, provider)  # type: ignore[arg-type]
 
 
@@ -198,21 +225,23 @@ def issue_app_code(user: User, challenge: str) -> str:
 def redeem_app_code(code: str, verifier: str) -> User:
     """核对一次性 code 与 verifier；不符、过期、账号已无权限都抛 401/403。"""
     if not VERIFIER.fullmatch(verifier):
-        raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
+        raise Rejected(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"), "invalid",
+                       claimed_email(code, "sub"), False)
     try:
         claims = jwt.decode(
             code, session_secret(), algorithms=["HS256"], issuer=APP_CODE_ISSUER,
             options={"require": ["exp", "iat", "iss", "sub", "chal"]},
         )
     except jwt.PyJWTError:
-        raise HTTPException(401, tr("登录凭证无效或已过期，请重新登录", "The sign-in token is invalid or expired. Please sign in again")) from None
-    if not hmac.compare_digest(str(claims["chal"]), challenge_of(verifier)):
-        raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
+        raise Rejected(401, tr("登录凭证无效或已过期，请重新登录", "The sign-in token is invalid or expired. Please sign in again"),
+                       "invalid", claimed_email(code, "sub"), False) from None
     email, provider = claims["sub"], claims.get("provider")
+    if not hmac.compare_digest(str(claims["chal"]), challenge_of(verifier)):
+        raise Rejected(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"), "invalid", email)
     if provider not in PROVIDERS:
-        raise HTTPException(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"))
+        raise Rejected(401, tr("登录凭证无效，请重新登录", "The sign-in token is invalid. Please sign in again"), "invalid", email)
     if not accounts.allowed(email):
-        raise HTTPException(403, tr(f"{email} 没有使用权限", f"{email} isn't authorized"))
+        raise Rejected(403, tr(f"{email} 没有使用权限", f"{email} isn't authorized"), "not_allowed", email)
     return User(email, provider)
 
 

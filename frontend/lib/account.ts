@@ -85,3 +85,18 @@ export const savePlanTabs = (tabs: PlanTabs) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ tabs }),
   });
+
+/** 登录尝试；reason 见后端 auth.Rejected：unsupported、service、invalid、unverified、not_allowed。 */
+export type LoginAttempt = {
+  time: string; // ISO 8601，UTC
+  email: string;
+  email_checked: boolean; // false 表示邮箱取自没核验过的凭证
+  provider: string;
+  via: "web" | "app";
+  ok: boolean;
+  reason: string;
+  ip: string;
+  agent: string;
+};
+
+export const listLogins = () => call<{ attempts: LoginAttempt[]; days: number }>("/api/admin/logins");

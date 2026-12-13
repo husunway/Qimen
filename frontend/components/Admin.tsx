@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  fetchAccount, getPlanTabs, listAccounts, markCouponUsed, removeAccount, savePlanTabs, setPlan,
-  type AccountRow, type Plan, type PlanId, type PlanTabs,
+  fetchAccount, getPlanTabs, listAccounts, listLogins, markCouponUsed, removeAccount, savePlanTabs, setPlan,
+  type AccountRow, type LoginAttempt, type Plan, type PlanId, type PlanTabs,
 } from "@/lib/account";
 import { tr, useT } from "@/lib/i18n";
 import AdminFestivals from "./AdminFestivals";
@@ -252,6 +252,8 @@ export function Admin() {
         )}
       </p>
 
+      <LoginAttempts />
+
       <AdminFestivals />
     </section>
   );
@@ -336,6 +338,132 @@ function PlanTabsEditor({ planName }: { planName: (id: PlanId) => string }) {
                   ))}
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+const REASONS: Record<string, [string, string]> = {
+  not_allowed: ["不在名单里", "Not on the list"],
+  unverified: ["邮箱没验证", "Email not verified"],
+  invalid: ["凭证无效或过期", "Invalid or expired token"],
+  service: ["连不上登录服务", "Sign-in service unreachable"],
+  unsupported: ["不支持的登录方式", "Sign-in method not offered"],
+};
+const PROVIDER_NAMES: Record<string, string> = { google: "Google", apple: "Apple", microsoft: "Microsoft" };
+
+/** 最近 14 天的登录尝试，用来查“某人登不进来”是什么原因、用的是哪个账号。 */
+function LoginAttempts() {
+  const t = useT();
+  const [data, setData] = useState<{ attempts: LoginAttempt[]; days: number } | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [failedOnly, setFailedOnly] = useState(false);
+  const [query, setQuery] = useState("");
+
+  async function load() {
+    setLoading(true);
+    setError("");
+    try {
+      setData(await listLogins());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    listLogins()
+      .then((r) => !cancelled && setData(r))
+      .catch((e: Error) => !cancelled && setError(e.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const needle = query.trim().toLowerCase();
+  const shown = (data?.attempts ?? []).filter(
+    (a) => (!failedOnly || !a.ok) && (!needle || a.email.includes(needle) || a.ip.includes(needle)),
+  );
+  const failures = data?.attempts.filter((a) => !a.ok).length ?? 0;
+
+  return (
+    <>
+      <h2>
+        {t(`登录记录（最近 ${data?.days ?? 14} 天）`, `Sign-in attempts (last ${data?.days ?? 14} days)`)}
+        {data && ` (${data.attempts.length}${failures ? t(`，${failures} 次被拒`, `, ${failures} refused`) : ""})`}
+      </h2>
+      <p className="hint">
+        {t(
+          "每次登录都会记下，成功和被拒的都有。邮箱带“?”的取自没核验过的凭证，仅供参考。时间按本机时区显示。",
+          "Every sign-in is recorded, successful or refused. An email marked “?” comes from an unverified token and is only a hint. Times are in your local time zone.",
+        )}
+      </p>
+      <div className="admin-add">
+        <input
+          type="search"
+          placeholder={t("按邮箱或 IP 筛选", "Filter by email or IP")}
+          aria-label={t("按邮箱或 IP 筛选", "Filter by email or IP")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <label>
+          <input type="checkbox" checked={failedOnly} onChange={(e) => setFailedOnly(e.target.checked)} />{" "}
+          {t("只看被拒的", "Refused only")}
+        </label>
+        <button type="button" onClick={load} disabled={loading}>
+          {t("刷新", "Refresh")}
+        </button>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {data && shown.length === 0 && <p className="hint">{t("没有符合的记录。", "No matching attempts.")}</p>}
+      {shown.length > 0 && (
+        <div className="table-wrap">
+          <table className="admin-table" aria-busy={loading}>
+            <thead>
+              <tr>
+                <th>{t("时间", "Time")}</th>
+                <th>{t("邮箱", "Email")}</th>
+                <th>{t("方式", "Method")}</th>
+                <th>{t("结果", "Result")}</th>
+                <th>IP</th>
+                <th>{t("浏览器", "Browser")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((a, i) => {
+                const reason = REASONS[a.reason];
+                return (
+                  <tr key={`${a.time}-${i}`}>
+                    <td>{new Date(a.time).toLocaleString()}</td>
+                    <td title={a.email_checked ? undefined : t("取自没核验过的凭证", "From an unverified token")}>
+                      {a.email || "—"}
+                      {a.email && !a.email_checked && " ?"}
+                    </td>
+                    <td>
+                      {PROVIDER_NAMES[a.provider] ?? (a.provider || "—")}
+                      {a.via === "app" && t("（App）", " (app)")}
+                    </td>
+                    <td className={a.ok ? "" : "over"}>
+                      {a.ok ? t("成功", "OK") : reason ? t(reason[0], reason[1]) : a.reason || t("被拒", "Refused")}
+                    </td>
+                    <td>{a.ip}</td>
+                    <td className="hint" title={a.agent}>
+                      {a.agent.length > 60 ? `${a.agent.slice(0, 60)}…` : a.agent}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

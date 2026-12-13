@@ -62,6 +62,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 });
 
 export const listFestivals = () => call<{ festivals: FestivalNote[] }>("/api/festivals");
+/** 还没英文的资料：请服务器当场用 AI 译好（只写英文栏）并返回 */
+export const translateFestival = (id: string) => call<{ festival: FestivalNote }>(`/api/festivals/${id}/english`, { method: "POST" });
 export const adminFestivals = () => call<{ festivals: FestivalNote[] }>("/api/admin/festivals");
 /** 保存；英文栏空着时服务器先用 AI 译好。english_missing 为真表示没能自动翻译（AI 未启用或出错） */
 type Saved = FestivalNote & { english_missing?: boolean };
@@ -91,8 +93,8 @@ export function notesForDay(iso: string, names: string[], notes: FestivalNote[])
 export type NoteText = { name: string; intro: string; ritual: string; untranslated: boolean };
 
 /**
- * 按语言取节日资料的名字、简介、仪轨：中文版用中文；英文版只用英文，还没译的栏留空、untranslated 为 true
- * （服务器会在后台补译）；对照版两种都给。
+ * 按语言取节日资料的名字、简介、仪轨：中文版用中文；英文版只用英文，还没译的栏留空；对照版两种都给。
+ * 有中文没英文时 untranslated 为 true（万年历会请服务器当场翻译）。
  */
 export function noteIn(note: FestivalNote, lang: Lang): NoteText {
   // 早先存的资料没有英文栏（字段不存在，不是空字符串），一律当空字符串处理
@@ -107,6 +109,6 @@ export function noteIn(note: FestivalNote, lang: Lang): NoteText {
     name: nameEn && nameEn !== n.name ? `${n.name} ${nameEn}` : n.name,
     intro: pair(n.intro, n.intro_en),
     ritual: pair(n.ritual, n.ritual_en),
-    untranslated: false,
+    untranslated,
   };
 }

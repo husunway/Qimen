@@ -154,25 +154,42 @@ def test_admin_only_and_needs_key(ai, client, monkeypatch):
     assert not calls
 
 
-def test_old_notes_get_translated_in_background(ai, client, box, monkeypatch):  # noqa: F811
+def test_old_notes_get_translated_on_demand(ai, client, box, monkeypatch):  # noqa: F811
     from qimen import api
 
     _, calls = ai
-    monkeypatch.setattr(api, "_translate", {"running": False, "last": 0.0})
+    monkeypatch.setattr(api, "_translating", {})
     # 加英文栏之前存的资料：没有英文
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     note = {"name": "阿弥陀佛圣诞", "religion": "buddhist", "month": 11, "day": 17, "intro": "纪念阿弥陀佛。", "ritual": "念佛。"}
     saved = client.post("/api/admin/festivals", json=note).json()
     assert saved["english_missing"] is True
+    fid = client.get("/api/festivals").json()["festivals"][0]["id"]
+    # AI 没启用：503
+    assert client.post(f"/api/festivals/{fid}/english").status_code == 503
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
 
-    # 中文版不触发
+    # 列表不再触发翻译
     assert client.get("/api/festivals").json()["festivals"][0]["intro_en"] == "" and not calls
-    # 英文版：这次先回原样，后台译好写回
-    client.cookies.set("qimen-lang", "en")
-    first = client.get("/api/festivals").json()["festivals"][0]
-    assert first["intro_en"] == "" and len(calls) == 1
-    item = client.get("/api/festivals").json()["festivals"][0]
+    res = client.post(f"/api/festivals/{fid}/english")
+    assert res.status_code == 200, res.text
+    item = res.json()["festival"]
     assert (item["name_en"], item["intro_en"], item["ritual_en"]) == (REPLY["name_en"], REPLY["intro_en"], REPLY["ritual_en"])
-    assert item["updated"] == saved["updated"] and item["intro"] == note["intro"]
-    assert len(calls) == 1  # 都有英文了就不再调用
+    assert "editor" not in item
+    stored = client.get("/api/festivals").json()["festivals"][0]
+    assert stored["intro_en"] == REPLY["intro_en"] and stored["updated"] == saved["updated"] and stored["intro"] == note["intro"]
+    # 已有英文就直接返回，不再调用 AI
+    assert client.post(f"/api/festivals/{fid}/english").json()["festival"]["intro_en"] == REPLY["intro_en"]
+    assert len(calls) == 1
+    assert client.post("/api/festivals/ffffffff/english").status_code in (404, 422)
+
+
+def test_translation_not_repeated_while_running(ai, client, box, monkeypatch):  # noqa: F811
+    from qimen import api
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    client.post("/api/admin/festivals", json={"name": "某某圣诞", "religion": "other", "month": 1, "day": 2, "intro": "简介。", "ritual": ""})
+    fid = client.get("/api/festivals").json()["festivals"][0]["id"]
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(api, "_translating", {fid: api.time.monotonic()})
+    assert client.post(f"/api/festivals/{fid}/english").status_code == 429

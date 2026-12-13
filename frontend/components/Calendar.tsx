@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   ACTIVITIES,
   dayDetail,
@@ -20,7 +20,7 @@ import {
 } from "@/lib/almanacEn";
 import { spiritFallback, tipFor } from "@/lib/almanacTips";
 import Tip from "./Tip";
-import { RELIGION_LABEL, noteIn, notesForDay, type FestivalNote, type Religion } from "@/lib/festivals";
+import { RELIGION_LABEL, noteIn, notesForDay, translateFestival, type FestivalNote, type Religion } from "@/lib/festivals";
 import { useApi } from "@/lib/useApi";
 import { useLang, useT, type Lang } from "@/lib/i18n";
 import { SOLAR_TERM_EN, ZODIAC_EN, ganzhiEn, lunarDateEn, lunarDayNumber } from "@/lib/terms";
@@ -103,6 +103,23 @@ function useFestivalNotes(): FestivalNote[] {
   return useApi<{ festivals: FestivalNote[] }>("/api/festivals").data?.festivals ?? [];
 }
 
+const tried = new Set<string>(); // 这次打开页面已请求翻译过的资料，每条只试一次
+
+/** 英文、对照版里还没英文的资料：请服务器当场翻译，译好用 onDone 换上。返回翻译失败的资料 id */
+function useTranslateNotes(notes: FestivalNote[], lang: Lang, onDone: (note: FestivalNote) => void): Set<string> {
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const key = lang === "zh" ? "" : notes.filter((x) => noteIn(x, lang).untranslated && !tried.has(x.id)).map((x) => x.id).join(",");
+  useEffect(() => {
+    for (const id of key ? key.split(",") : []) {
+      tried.add(id);
+      translateFestival(id)
+        .then((r) => onDone(r.festival))
+        .catch(() => setFailed((s) => new Set(s).add(id)));
+    }
+  }, [key, onDone]);
+  return failed;
+}
+
 const short = (s: string | undefined, n = 160) => (!s ? "" : s.length > n ? `${s.slice(0, n)}…` : s);
 
 /** 冲煞：冲(甲子)鼠 煞北 → Clash Rat (Jia-Zi), sha north */
@@ -115,12 +132,15 @@ function clashText(lang: Lang, chong: string, sha: string) {
 /** 黄道 / 黑道 */
 const dayKind = (lang: Lang, huangdao: boolean) => named(lang, huangdao ? "黄道" : "黑道", huangdao ? "auspicious" : "inauspicious");
 
-function Detail({ d, notes, onPick }: { d: DayDetail; notes: FestivalNote[]; onPick: (time: string) => void }) {
+type DetailProps = { d: DayDetail; notes: FestivalNote[]; onPick: (time: string) => void; onEnglish: (note: FestivalNote) => void };
+
+function Detail({ d, notes, onPick, onEnglish }: DetailProps) {
   const { lang, en, t, n } = useI18n();
   const f = d.festivals;
   // 管理员写过资料的节日：同名的附上资料，按农历日期加进来的放进对应宗教一栏
   const dayNotes = notesForDay(d.date, [...f.common, ...f.other, ...f.buddhist, ...f.buddhistAll, ...f.taoist, ...f.taoistAll, ...f.confucian], notes);
   const noteOf = (name: string) => dayNotes.find((x) => x.name === name);
+  const failed = useTranslateNotes(dayNotes, lang, onEnglish);
   const withNotes = (r: Religion, list: string[]) => [
     ...list,
     ...dayNotes.filter((x) => x.religion === r && !list.includes(x.name)).map((x) => x.name),
@@ -304,7 +324,13 @@ function Detail({ d, notes, onPick }: { d: DayDetail; notes: FestivalNote[]; onP
                     {text.ritual}
                   </p>
                 )}
-                {text.untranslated && <p className="hint">The English description is being translated. Check back later.</p>}
+                {text.untranslated && (
+                  <p className="hint">
+                    {failed.has(note.id)
+                      ? t("英文说明暂时还没有。", "The English description isn't available yet.")
+                      : t("英文说明正在翻译，请稍候……", "The English description is being translated…")}
+                  </p>
+                )}
               </article>
             );
           })}
@@ -443,7 +469,11 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
   const [range, setRange] = useState(90);
   const [onlyHuangdao, setOnlyHuangdao] = useState(true);
   const [searching, setSearching] = useState(false);
-  const notes = useFestivalNotes();
+  const loaded = useFestivalNotes();
+  // 当场译好的资料替换列表里的旧版
+  const [english, setEnglish] = useState<Record<string, FestivalNote>>({});
+  const onEnglish = useCallback((note: FestivalNote) => setEnglish((e) => ({ ...e, [note.id]: note })), []);
+  const notes = loaded.map((x) => english[x.id] ?? x);
   const { lang, en, t, n } = useI18n();
 
   // 默认本机计算；配置了独立万年历服务时经 /api/almanac 取（见 lib/almanacSource.ts）
@@ -551,7 +581,7 @@ export default function Calendar({ onPick }: { onPick: (time: string) => void })
         <span>{en ? "H/W: China public holiday / make-up workday" : t("休/班：法定假日与调休", "public holiday / make-up workday")}</span>
       </p>
 
-      {detail && <Detail d={detail} notes={notes} onPick={onPick} />}
+      {detail && <Detail d={detail} notes={notes} onPick={onPick} onEnglish={onEnglish} />}
 
       <h2>{t("择日", "Pick a date")}</h2>
       <div className="al-find">

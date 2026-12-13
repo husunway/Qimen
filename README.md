@@ -54,6 +54,7 @@ cd frontend; npm run test:engine; cd ..
 | `MICROSOFT_CLIENT_ID` | Microsoft 登录的 Application (client) ID |
 | `SESSION_SECRET` | 签登录会话 cookie 的随机串，至少 32 个字符（可用 `openssl rand -hex 32` 生成）。Vercel 上必填；改了它所有人要重新登录 |
 | `ALLOWED_EMAILS` | 允许使用本站的邮箱，逗号分隔，不分大小写。三种登录方式都按邮箱比对。管理员 `husunwayinc@gmail.com` 总能登录；也可以在管理页面添加账号（见“订阅与管理”） |
+| `ADMIN_EMAILS` | 其他管理员的邮箱，逗号分隔，不分大小写。和 `husunwayinc@gmail.com` 一样能进管理页、不受额度限制，也总能登录。放环境变量是为了不把别人的邮箱写进公开的代码 |
 
 ### 登录
 
@@ -96,7 +97,7 @@ cd frontend; npm run test:engine; cd ..
 
 - 能登录的人：`ALLOWED_EMAILS` 里的邮箱、管理员在管理页面添加的账号、管理员本人。名单里的人第一次登录时自动是免费版。
 - 页头下方显示当前订阅、本月 AI 用量和已存记录数。AI 次数按北京时间自然月计，每月 1 日清零；分析出错、超时或中途停止的不计。用完后再请求直接返回 429，不调用 AI。存满后不能再存，删掉旧的可以再存；降级后超出上限的旧记录保留。
-- 管理页面 `/admin` 只有 `husunwayinc@gmail.com` 能进（服务器同样只认这个邮箱）：可以添加账号（等于加进登录名单）、改订阅、写备注、删除账号。管理员本人不受额度限制。
+- 管理页面 `/admin` 只有管理员能进：`husunwayinc@gmail.com` 和环境变量 `ADMIN_EMAILS` 里的邮箱（服务器同样只认这些）：可以添加账号（等于加进登录名单）、改订阅、写备注、删除账号。管理员不受额度限制，也不在账号列表里。
 - **订阅的功能页**：管理页“订阅的功能页”一栏按订阅勾选能用的功能页（阴盘、阳盘、化解、出行、万年历、求测、AI 分析、历史、学习），勾选即保存，每种订阅至少留一个。没开的功能页不显示；打开的网址指向没开的页时换到第一个能用的。服务器同样拒绝（403）：阳盘 `/api/yangpan`、化解 `/api/yinpan/remedies`、出行 `/api/chuxing`、AI 分析 `/api/yinpan/analysis`、历史 `GET /api/records*`、求测 `/api/community/*`。阴盘接口不拦，因为化解、AI 分析也要用它；万年历和学习在手机上就能显示，只是隐藏。设定存在容器的 `_plan_tabs.json`（`GET`/`PUT /api/admin/plan-tabs`），服务器缓存一分钟，所以改动最多一分钟后对所有用户生效。前端的名单在 `frontend/lib/tabs.ts`，要和 `backend/qimen/accounts.py` 的 `TABS` 一致（有测试核对）。管理员本人和本机开发不受限制。
 - 账户存在历史记录同一个 Azure 容器的 `_accounts/<邮箱>.json`，所以要先配置好存储；扣次数时用 ETag 防止并发请求互相覆盖。
 - 目前没有接入在线支付：收费后由管理员在管理页面手动升级。

@@ -5,7 +5,7 @@
 - 账户存在 Azure Blob Storage 的 _accounts/<邮箱>.json，和历史记录同一个容器。
 - 能登录的人 = 环境变量 ALLOWED_EMAILS 里的邮箱 + 管理员在管理页面加过的账户 + 管理员本人。
   名单里的人第一次登录时自动建免费版账户。
-- 管理员只有 ADMIN_EMAIL 一个，不受额度限制。
+- 管理员是 ADMIN_EMAIL 加上环境变量 ADMIN_EMAILS 里的邮箱，不受额度限制。
 - AI 次数按北京时间的自然月计；写回时用 ETag 防止两个请求同时扣次数时互相覆盖。
 """
 
@@ -87,8 +87,14 @@ def this_month() -> str:
     return datetime.now(MONTH_TZ).strftime("%Y-%m")
 
 
+def admin_emails() -> set[str]:
+    """ADMIN_EMAIL 加上环境变量 ADMIN_EMAILS（逗号分隔）里的邮箱。其他管理员的邮箱放环境变量，不写进公开的代码。"""
+    raw = os.environ.get("ADMIN_EMAILS") or ""
+    return {ADMIN_EMAIL} | {e.strip().lower() for e in raw.split(",") if e.strip()}
+
+
 def is_admin(email: str | None) -> bool:
-    return email is not None and email.lower() == ADMIN_EMAIL
+    return email is not None and email.lower() in admin_emails()
 
 
 def env_emails() -> set[str]:
@@ -364,7 +370,7 @@ class AccountRow:
 
 
 def list_accounts() -> list[AccountRow]:
-    emails = (_stored_emails_fresh() | env_emails()) - {ADMIN_EMAIL}
+    emails = (_stored_emails_fresh() | env_emails()) - admin_emails()
     rows = []
     for email in sorted(emails):
         account, _ = _read(email)

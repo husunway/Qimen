@@ -194,3 +194,17 @@ def test_plan_tabs_validation(client, box, monkeypatch):
     assert client.put("/api/admin/plan-tabs", json={"tabs": {"free": ["nope"], "standard": all_tabs, "premium": all_tabs}}).status_code == 422
     as_member(client, monkeypatch)
     assert client.put("/api/admin/plan-tabs", json={"tabs": {}}).status_code == 403
+
+
+def test_extra_admins_from_env(client, box, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", " Second.Admin@x.com , ")
+    assert accounts.is_admin("second.admin@x.com") and accounts.is_admin(ADMIN)
+    assert not accounts.is_admin(MEMBER)
+    assert accounts.allowed("SECOND.ADMIN@x.com")  # 管理员总能登录
+    login(client, monkeypatch, "second.admin@x.com")
+    me = client.get("/api/account").json()
+    assert me["admin"] and me["ai_limit"] is None
+    assert client.get("/api/admin/accounts").status_code == 200
+    assert "second.admin@x.com" not in [a["email"] for a in client.get("/api/admin/accounts").json()["accounts"]]
+    monkeypatch.delenv("ADMIN_EMAILS")
+    assert client.get("/api/admin/accounts").status_code == 401  # 不在任何名单里，连登录都不行
